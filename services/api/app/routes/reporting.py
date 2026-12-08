@@ -75,7 +75,7 @@ def prepare_council_brief(
 ) -> dict[str, object]:
     reports = db.scalars(
         select(CouncilReport)
-        .where(CouncilReport.review_status == "pending")
+        .where(\n            CouncilReport.review_status == "pending",\n            CouncilReport.submitter_user_id == user.id,\n        )
         .order_by(CouncilReport.submitted_at.asc())
     ).all()
     if not reports:
