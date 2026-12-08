@@ -392,3 +392,47 @@ class CouncilAutomationDigest(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="prepared_not_sent")
     created_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class NotificationPreference(Base):
+    """Per-user opt-in controls for supported in-app notification categories."""
+
+    __tablename__ = "notification_preferences"
+    __table_args__ = (
+        UniqueConstraint("user_id", "category", name="uq_notification_preference_user_category"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    in_app_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AutomationPolicy(Base):
+    """Chair-controlled limits for the governance reminder and escalation evaluator."""
+
+    __tablename__ = "automation_policies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    reminder_window_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
+    notify_chair_on_overdue: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_chair_on_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AutomationJobRun(Base):
+    """Auditable execution record for every accepted scheduler/manual automation run."""
+
+    __tablename__ = "automation_job_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_reference: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    trigger: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summary_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
