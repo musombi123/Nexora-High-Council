@@ -614,6 +614,90 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   </section>;
 }
 
+
+function ReportingCyclePanel() {
+  const [cycles, setCycles] = useState<ReportingCycle[]>([]);
+  const [draft, setDraft] = useState({ cycle_reference: "", period_label: "", starts_at: "", ends_at: "" });
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const result = await api<{ cycles: ReportingCycle[] }>("/api/v1/council/cycles/dashboard");
+      setCycles(result.cycles);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load reporting cycles."); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function createCycle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      await api("/api/v1/council/cycles", {
+        method: "POST",
+        body: JSON.stringify({
+          cycle_reference: draft.cycle_reference,
+          period_label: draft.period_label,
+          starts_at: new Date(draft.starts_at).toISOString(),
+          ends_at: new Date(draft.ends_at).toISOString(),
+        }),
+      });
+      setNotice("Reporting cycle opened and made available for linked assignments and reports.");
+      setDraft({ cycle_reference: "", period_label: "", starts_at: "", ends_at: "" });
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not open reporting cycle."); }
+    finally { setBusy(false); }
+  }
+
+  async function closeCycle(cycle: ReportingCycle) {
+    const note = (notes[cycle.id] || "").trim();
+    if (note.length < 10) { setNotice("Add a meaningful closure note of at least 10 characters."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/v1/council/cycles/" + cycle.id + "/close", {
+        method: "POST", body: JSON.stringify({ note }),
+      });
+      setNotice(cycle.cycle_reference + " closed. Its metrics snapshot is preserved.");
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not close reporting cycle."); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="panel-card brief-build">
+    <div className="panel-title"><div><div className="eyebrow">REPORTING GOVERNANCE</div><h2>Reporting cycles & accountability monitor</h2></div><Activity size={19} /></div>
+    <p>Open formal reporting windows, monitor recorded work and submissions, and close each cycle with a preserved count snapshot. Metrics are operational counts, not automated performance ratings.</p>
+    <form className="brief-form" onSubmit={createCycle}>
+      <label>Cycle reference<input required minLength={3} maxLength={64} value={draft.cycle_reference} onChange={e => setDraft(v => ({ ...v, cycle_reference: e.target.value }))} placeholder="NEXORA-CYCLE-001" /></label>
+      <label>Reporting period label<input required minLength={2} maxLength={100} value={draft.period_label} onChange={e => setDraft(v => ({ ...v, period_label: e.target.value }))} placeholder="Cycle 01 · December 2026" /></label>
+      <label>Starts at<input required type="datetime-local" value={draft.starts_at} onChange={e => setDraft(v => ({ ...v, starts_at: e.target.value }))} /></label>
+      <label>Ends at<input required type="datetime-local" value={draft.ends_at} onChange={e => setDraft(v => ({ ...v, ends_at: e.target.value }))} /></label>
+      <button className="primary-action" disabled={busy || !draft.starts_at || !draft.ends_at}>Open reporting cycle</button>
+    </form>
+    <div className="specialist-form-block">
+      <div className="review-toolbar"><h3>Cycle register ({cycles.length})</h3><button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh monitor</button></div>
+      {cycles.length ? cycles.map(cycle => {
+        const metrics = cycle.live_metrics || cycle.closure_snapshot?.metrics || {};
+        return <article className="specialist-proposal-card" key={cycle.id}>
+          <div className="review-card-head"><div><strong>{cycle.period_label}</strong><span>{cycle.cycle_reference} · {new Date(cycle.starts_at).toLocaleString()} – {new Date(cycle.ends_at).toLocaleString()}</span></div><span className="review-state">{cycle.status.toUpperCase()}</span></div>
+          <div className="metric-grid compact-metrics">
+            <article className="metric-card"><span>Assignments</span><strong>{metrics.assignments_total ?? 0}</strong><small>{metrics.assignments_accepted ?? 0} accepted</small></article>
+            <article className="metric-card"><span>Overdue</span><strong>{metrics.assignments_overdue ?? 0}</strong><small>Open past due date</small></article>
+            <article className="metric-card"><span>Blocked</span><strong>{metrics.assignments_blocked ?? 0}</strong><small>Reported blockers</small></article>
+            <article className="metric-card"><span>Reports</span><strong>{metrics.reports_total ?? 0}</strong><small>{metrics.reports_pending_review ?? 0} awaiting review</small></article>
+          </div>
+          <p>Submitted assignments awaiting acceptance: <strong>{metrics.assignments_submitted_awaiting_review ?? 0}</strong> · Verified reports: <strong>{metrics.reports_verified ?? 0}</strong> · Reports needing correction: <strong>{metrics.reports_correction_requested ?? 0}</strong></p>
+          {cycle.status === "open" && <div className="report-form specialist-form">
+            <label>Cycle closure note<textarea rows={2} value={notes[cycle.id] || ""} onChange={e => setNotes(v => ({ ...v, [cycle.id]: e.target.value }))} placeholder="Explain the administrative basis for closing this reporting window." /></label>
+            <button className="review-correction" disabled={busy} onClick={() => closeCycle(cycle)}>Close cycle and preserve snapshot</button>
+          </div>}
+          {cycle.closure_snapshot && <p><strong>Closure note:</strong> {cycle.closure_snapshot.closure_note}</p>}
+        </article>;
+      }) : <p className="empty-inline">No reporting cycles have been opened.</p>}
+    </div>
+    {notice && <p className="report-notice" role="status">{notice}</p>}
+  </section>;
+}
+
 function ChairReviewPanel() {
   const [reports, setReports] = useState<ReviewReport[]>([]);
   const [notes, setNotes] = useState<Record<number, string>>({});
