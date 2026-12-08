@@ -851,3 +851,131 @@ def test_specialist_appointment_unique_occupancy_and_historical_reappointment(mo
     assert len(member_history) == 2
     assert {row["status"] for row in member_history} == {"active", "vacated"}
     assert client.get("/api/v1/auth/me").json()["status"] == "chairperson"
+
+
+def _specialist_mandate_payload(title="Runtime Tools remit"):
+    return {
+        "title": title,
+        "purpose": "Coordinate and improve the approved specialist workstream within its parent seat.",
+        "responsibilities": "Maintain the workstream plan, coordinate assigned contributors, identify blockers, and report progress.",
+        "expected_outputs": "A maintained work plan, documented deliverables, and evidence references for completed work.",
+        "reporting_requirements": "Submit structured progress reports to the parent seat at the agreed reporting cycle.",
+        "authority_boundaries": "No Council-wide voting, budget approval, appointments, policy decisions, or powers outside the approved remit.",
+        "working_interfaces": "Coordinate with the parent permanent seat and relevant temporary project teams.",
+        "success_measures": "Progress is evidenced, accepted deliverables are traceable, and risks are raised promptly.",
+    }
+
+
+def test_specialist_mandate_requires_central_approval_and_grants_no_permissions(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch)
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    proposed = client.post(
+        f"/api/v1/governance/specialist-seats/{specialist_id}/mandates",
+        json=_specialist_mandate_payload(),
+    )
+    assert proposed.status_code == 201
+    mandate = proposed.json()["mandate"]
+    assert mandate["version"] == 1
+    assert mandate["status"] == "proposed"
+    assert proposed.json()["message"].find("No new permissions") >= 0
+    assert client.get("/api/v1/governance/specialist-seat-mandates/pending").status_code == 403
+
+    duplicate = client.post(
+        f"/api/v1/governance/specialist-seats/{specialist_id}/mandates",
+        json=_specialist_mandate_payload("Duplicate remit"),
+    )
+    assert duplicate.status_code == 409
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    pending = client.get("/api/v1/governance/specialist-seat-mandates/pending")
+    assert pending.status_code == 200
+    assert len(pending.json()["mandates"]) == 1
+    approved = client.post(
+        f"/api/v1/governance/specialist-seat-mandates/{mandate['id']}/decision",
+        json={"decision": "approve", "note": "The remit is approved as a documented role mandate."},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["mandate"]["status"] == "active"
+    assert approved.json()["message"].find("does not automatically grant software permissions") >= 0
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    active = client.get("/api/v1/governance/specialist-seat-mandates")
+    assert active.status_code == 200
+    assert active.json()["mandates"][0]["id"] == mandate["id"]
+
+
+def test_specialist_mandate_versions_supersede_and_preserve_history(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch)
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    first = client.post(
+        f"/api/v1/governance/specialist-seats/{specialist_id}/mandates",
+        json=_specialist_mandate_payload(),
+    ).json()["mandate"]
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    assert client.post(
+        f"/api/v1/governance/specialist-seat-mandates/{first['id']}/decision",
+        json={"decision": "approve", "note": "Initial remit approved for the specialist seat."},
+    ).status_code == 200
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    second = client.post(
+        f"/api/v1/governance/specialist-seats/{specialist_id}/mandates",
+        json=_specialist_mandate_payload("Revised Runtime Tools remit"),
+    )
+    assert second.status_code == 201
+    assert second.json()["mandate"]["version"] == 2
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    assert client.post(
+        f"/api/v1/governance/specialist-seat-mandates/{second.json()['mandate']['id']}/decision",
+        json={"decision": "approve", "note": "The revised remit replaces the earlier approved version."},
+    ).status_code == 200
+    history = client.get("/api/v1/governance/specialist-seat-mandates/register")
+    assert history.status_code == 200
+    versions = [row for row in history.json()["mandates"] if row["specialist_seat_id"] == specialist_id]
+    assert {row["version"] for row in versions} == {1, 2}
+    assert {row["status"] for row in versions} == {"active", "superseded"}
+
+
+def test_specialist_mandate_rejects_non_active_seat_and_blank_fields(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch)
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    invalid = _specialist_mandate_payload()
+    invalid["authority_boundaries"] = " " * 30
+    bad = client.post(
+        f"/api/v1/governance/specialist-seats/{specialist_id}/mandates",
+        json=invalid,
+    )
+    assert bad.status_code == 422
