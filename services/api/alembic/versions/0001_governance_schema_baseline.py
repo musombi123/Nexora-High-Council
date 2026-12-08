@@ -6,6 +6,7 @@ missing tables and indexes. It does not alter existing columns or drop data.
 """
 
 from alembic import op
+import sqlalchemy as sa
 
 from app import models  # noqa: F401
 from app.db import Base
@@ -17,7 +18,28 @@ depends_on = None
 
 
 def upgrade() -> None:
-    Base.metadata.create_all(bind=op.get_bind(), checkfirst=True)
+    bind = op.get_bind()
+    Base.metadata.create_all(bind=bind, checkfirst=True)
+
+    # PR #8 introduced this nullable link after the first create_all-based schema
+    # had already been used. create_all does not alter existing tables, so upgrade
+    # legacy databases explicitly without rebuilding or losing assignment records.
+    inspector = sa.inspect(bind)
+    if inspector.has_table("specialist_work_assignments"):
+        columns = {column["name"] for column in inspector.get_columns("specialist_work_assignments")}
+        if "cycle_reference" not in columns:
+            op.add_column(
+                "specialist_work_assignments",
+                sa.Column("cycle_reference", sa.String(length=64), nullable=True),
+            )
+            existing_indexes = {index["name"] for index in sa.inspect(bind).get_indexes("specialist_work_assignments")}
+            if "ix_specialist_work_assignments_cycle_reference" not in existing_indexes:
+                op.create_index(
+                    "ix_specialist_work_assignments_cycle_reference",
+                    "specialist_work_assignments",
+                    ["cycle_reference"],
+                    unique=False,
+                )
 
 
 def downgrade() -> None:
