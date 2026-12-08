@@ -16,6 +16,7 @@ type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: st
 type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
 type EligibleSpecialistMember = { id: number; full_name: string; email: string };
 type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };\ntype WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };\ntype WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
+type WorkAppointee = { specialist_seat_id: number; user_id: number; member_name: string; member_email: string; status: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -213,6 +214,7 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
           api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
           api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
           api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
+          api<{ appointments: WorkAppointee[] }>("/api/v1/governance/specialist-seat-appointments/register"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates/pending"),
         ]);
         setRegister(all.specialist_seats); setCreationQueue(proposals.proposals); setChangeQueue(changes.proposals);
@@ -485,6 +487,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   const [seats, setSeats] = useState<WorkSeat[]>([]);
   const [mandates, setMandates] = useState<SpecialistMandate[]>([]);
   const [members, setMembers] = useState<EligibleSpecialistMember[]>([]);
+  const [appointees, setAppointees] = useState<WorkAppointee[]>([]);
   const [seatId, setSeatId] = useState("");
   const [mandateId, setMandateId] = useState("");
   const [memberId, setMemberId] = useState("");
@@ -497,14 +500,14 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   const load = useCallback(async () => {
     try {
       if (isChair) {
-        const [work, seatResult, mandateResult, memberResult] = await Promise.all([
+        const [work, seatResult, mandateResult, memberResult, memberResult2] = await Promise.all([
           api<{ assignments: WorkAssignment[] }>("/api/v1/work/register"),
           api<{ specialist_seats: WorkSeat[] }>("/api/v1/governance/specialist-seats"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates"),
           api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
         ]);
         setAssignments(work.assignments); setSeats(seatResult.specialist_seats);
-        setMandates(mandateResult.mandates); setMembers(memberResult.members);
+        setMandates(mandateResult.mandates); setMembers(memberResult.members); setAppointees(memberResult2.appointments);
       } else {
         const work = await api<{ assignments: WorkAssignment[] }>("/api/v1/work/mine");
         setAssignments(work.assignments);
@@ -566,6 +569,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   }
 
   const availableMandates = mandates.filter(item => item.status === "active" && (!seatId || item.specialist_seat_id === Number(seatId)));
+  const availableAppointees = appointees.filter(item => item.status === "active" && (!seatId || item.specialist_seat_id === Number(seatId)));
   return <section className="panel-card specialist-governance">
     <div className="panel-title"><div><div className="eyebrow">OPERATIONAL DELIVERY</div><h2>Specialist work allocation</h2></div><ClipboardList size={20} /></div>
     <p className="review-intro">Every assignment is tied to an approved mandate version and an active specialist appointment. Work updates are auditable; submission is not acceptance.</p>
@@ -574,13 +578,13 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
       <form className="report-form specialist-form" onSubmit={assign}>
         <label>Specialist seat<select required value={seatId} onChange={e => { setSeatId(e.target.value); setMandateId(""); }}><option value="">Select active seat</option>{seats.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}</select></label>
         <label>Approved mandate version<select required value={mandateId} onChange={e => setMandateId(e.target.value)}><option value="">Select active mandate</option>{availableMandates.map(item => <option key={item.id} value={item.id}>{item.title} · v{item.version}</option>)}</select></label>
-        <label>Active specialist appointee<select required value={memberId} onChange={e => setMemberId(e.target.value)}><option value="">Select eligible member</option>{members.map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
+        <label>Active specialist appointee<select required value={memberId} onChange={e => setMemberId(e.target.value)}><option value="">Select eligible member</option>{availableAppointees.map(item => <option key={item.user_id} value={item.user_id}>{item.member_name} · {item.member_email}</option>)}</select></label>
         <label>Assignment title<input required minLength={5} maxLength={180} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
         <label>Objective<textarea required minLength={20} value={draft.objective} onChange={e => setDraft(v => ({ ...v, objective: e.target.value }))} /></label>
         <label>Required deliverable<textarea required minLength={10} value={draft.deliverable} onChange={e => setDraft(v => ({ ...v, deliverable: e.target.value }))} /></label>
         <label>Acceptance criteria<textarea required minLength={20} value={draft.acceptance_criteria} onChange={e => setDraft(v => ({ ...v, acceptance_criteria: e.target.value }))} /></label>
         <label>Due date (optional)<input type="datetime-local" value={draft.due_at} onChange={e => setDraft(v => ({ ...v, due_at: e.target.value }))} /></label>
-        <button className="primary-action" disabled={busy || !availableMandates.length || !members.length}>Create assignment</button>
+        <button className="primary-action" disabled={busy || !availableMandates.length || !availableAppointees.length}>Create assignment</button>
       </form>
     </div>}
     <div className="specialist-form-block">
