@@ -104,6 +104,33 @@ def my_appointment(
     }
 
 
+@router.get("/applicants")
+def list_applicants(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    """Return the minimum directory fields needed for Chair appointment decisions."""
+    applicants = db.scalars(
+        select(User)
+        .where(User.status == "applicant")
+        .order_by(User.created_at.asc(), User.id.asc())
+        .limit(200)
+    ).all()
+    return {
+        "applicants": [
+            {
+                "id": item.id,
+                "full_name": item.full_name,
+                "email": item.email,
+                "has_desktop": item.has_desktop,
+                "status": item.status,
+                "created_at": item.created_at.isoformat(),
+            }
+            for item in applicants
+        ]
+    }
+
+
 @router.get("/appointments")
 def list_appointments(
     db: Session = Depends(get_db),
