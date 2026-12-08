@@ -141,3 +141,10 @@ The hosting provider has not been selected. Keep database, Redis/queue, object s
 The Chair may appoint an existing approved member to an active Level 3 specialist seat and may record a reasoned vacancy. The system retains both active and vacated appointment records with appointing actor, timestamps, and reasons. A member can hold one active specialist appointment; a specialist seat can have one active occupant. The member's permanent-seat appointment, if any, is independent and is not changed by specialist appointment or vacancy.
 
 This phase deliberately grants no unapproved operational powers. Specialist appointees do not receive Council-wide voting, Chair authority, appointment authority, specialist-register approval authority, or policy powers. The system exposes each member's own active specialist assignment and gives the Chair the appointment register. Office duties, term lengths, succession and observer/external-participant eligibility remain undecided.
+
+
+## Specialist-seat mandates and remit control
+
+The platform now supports versioned proposals for each active specialist seat. A mandate records purpose, responsibilities, outputs, reporting requirements, authority boundaries, working interfaces and success measures. The Chair reviews proposals and records a reasoned central decision. Approved versions supersede prior approved versions while retaining the historical record.
+
+Mandate approval is not a permission grant. The application must not infer roles, API access, financial authority, Council votes or appointment powers from free-text mandate fields. Any future operational permission model must use explicit, separately approved capabilities with narrow scope and tests. No office duties are pre-populated as constitutional fact; they must be proposed and centrally approved.

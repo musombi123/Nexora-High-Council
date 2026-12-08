@@ -135,3 +135,15 @@ All proposals and decisions create append-only organisational register events. T
 - At most one active appointee may occupy a specialist seat, and a member may hold at most one active specialist-seat appointment. A member may retain their existing permanent Council appointment independently.
 - Appointment and vacancy records are historical and append-only in effect; ending a specialist appointment does not alter membership or permanent-seat standing.
 - Specialist appointment grants no Council-wide voting, Chair, permanent-seat appointment, structural approval or policy authority. Detailed duties and operational permissions remain pending formal organisational approval.
+
+
+## 16. Specialist-seat mandate governance
+
+Each active Level 3 specialist seat may have a versioned mandate defining its purpose, responsibilities, expected outputs, reporting requirements, authority boundaries, working interfaces and success measures. Any authenticated participant may submit a proposed mandate for central review. Only the Chair may approve or reject a proposal under the current central authority implementation.
+
+Only one mandate proposal may be pending per specialist seat, and only one approved mandate version may be active at a time. Approval supersedes the previous active version without deleting historical versions. Every proposal and decision creates an organisational register event.
+
+An approved mandate documents the role's remit. It does not automatically create software permissions, budget authority, Council voting rights, appointment powers, Chair authority or any capability outside its explicit approved scope. Application permission grants must be separately designed, reviewed and tested. Tenure, succession, performance sanctions and detailed delegation rules remain undecided.
+
+
+Mandate revision note: each approval must retain the preceding version and its decision record; a proposal remains non-operative until the central decision is committed successfully.

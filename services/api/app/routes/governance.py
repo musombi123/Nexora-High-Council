@@ -17,6 +17,7 @@ from app.models import (
     SpecialistSeat,
     SpecialistSeatChangeProposal,
     SpecialistSeatAppointment,
+    SpecialistSeatMandate,
     User,
 )
 from app.routes.auth import get_current_user
@@ -25,6 +26,7 @@ from app.schemas import (
     SpecialistSeatChangeCreate, SpecialistSeatChangeDecision,
     SpecialistSeatProposalCreate, SpecialistSeatProposalDecision,
     SpecialistSeatAppointmentCreate, SpecialistSeatAppointmentEnd,
+    SpecialistSeatMandateCreate, SpecialistSeatMandateDecision,
 )
 from app.settings import settings
 
@@ -543,6 +545,181 @@ def decide_specialist_seat_change(
             "proposal_status": proposal.status, "seat_status": seat.status,
             "successor_seat_id": seat.successor_seat_id,
             "message": "Specialist-seat change decision recorded. Historical seat and report references are retained."}
+
+
+
+
+# Mandates define a seat's approved remit. They do not grant application
+# permissions; those require a separate, explicit authority design.
+def _mandate_payload(mandate: SpecialistSeatMandate) -> dict[str, object]:
+    return {
+        "id": mandate.id,
+        "specialist_seat_id": mandate.specialist_seat_id,
+        "version": mandate.version,
+        "title": mandate.title,
+        "purpose": mandate.purpose,
+        "responsibilities": mandate.responsibilities,
+        "expected_outputs": mandate.expected_outputs,
+        "reporting_requirements": mandate.reporting_requirements,
+        "authority_boundaries": mandate.authority_boundaries,
+        "working_interfaces": mandate.working_interfaces,
+        "success_measures": mandate.success_measures,
+        "status": mandate.status,
+        "proposed_by_user_id": mandate.proposed_by_user_id,
+        "reviewed_by_user_id": mandate.reviewed_by_user_id,
+        "decision_note": mandate.decision_note,
+        "created_at": mandate.created_at.isoformat(),
+        "decided_at": mandate.decided_at.isoformat() if mandate.decided_at else None,
+    }
+
+
+@router.get("/specialist-seat-mandates")
+def list_specialist_seat_mandates(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> dict[str, object]:
+    rows = db.scalars(
+        select(SpecialistSeatMandate)
+        .where(SpecialistSeatMandate.status == "active")
+        .order_by(SpecialistSeatMandate.specialist_seat_id.asc())
+    ).all()
+    return {"mandates": [_mandate_payload(row) for row in rows]}
+
+
+@router.get("/specialist-seat-mandates/pending")
+def pending_specialist_seat_mandates(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.scalars(
+        select(SpecialistSeatMandate)
+        .where(SpecialistSeatMandate.status == "proposed")
+        .order_by(SpecialistSeatMandate.created_at.asc(), SpecialistSeatMandate.id.asc())
+        .limit(500)
+    ).all()
+    return {"mandates": [_mandate_payload(row) for row in rows]}
+
+
+@router.get("/specialist-seat-mandates/register")
+def specialist_seat_mandate_register(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.scalars(
+        select(SpecialistSeatMandate)
+        .order_by(SpecialistSeatMandate.specialist_seat_id.asc(),
+                  SpecialistSeatMandate.version.desc())
+        .limit(2000)
+    ).all()
+    return {"mandates": [_mandate_payload(row) for row in rows]}
+
+
+@router.post("/specialist-seats/{seat_id}/mandates", status_code=status.HTTP_201_CREATED)
+def propose_specialist_seat_mandate(
+    seat_id: int,
+    payload: SpecialistSeatMandateCreate,
+    db: Session = Depends(get_db),
+    proposer: User = Depends(get_current_user),
+) -> dict[str, object]:
+    seat = db.get(SpecialistSeat, seat_id)
+    if seat is None:
+        raise HTTPException(status_code=404, detail="Specialist seat not found.")
+    if seat.status != "active":
+        raise HTTPException(status_code=409, detail="Only an active specialist seat can receive a mandate proposal.")
+    pending = db.scalar(select(SpecialistSeatMandate).where(
+        SpecialistSeatMandate.specialist_seat_id == seat.id,
+        SpecialistSeatMandate.status == "proposed",
+    ))
+    if pending:
+        raise HTTPException(status_code=409, detail="A mandate proposal is already pending for this specialist seat.")
+    latest = db.scalar(
+        select(SpecialistSeatMandate)
+        .where(SpecialistSeatMandate.specialist_seat_id == seat.id)
+        .order_by(SpecialistSeatMandate.version.desc())
+        .limit(1)
+    )
+    mandate = SpecialistSeatMandate(
+        specialist_seat_id=seat.id,
+        version=(latest.version + 1) if latest else 1,
+        title=payload.title,
+        purpose=payload.purpose,
+        responsibilities=payload.responsibilities,
+        expected_outputs=payload.expected_outputs,
+        reporting_requirements=payload.reporting_requirements,
+        authority_boundaries=payload.authority_boundaries,
+        working_interfaces=payload.working_interfaces,
+        success_measures=payload.success_measures,
+        proposed_by_user_id=proposer.id,
+        status="proposed",
+    )
+    db.add(mandate)
+    try:
+        db.flush()
+        db.add(OrganisationRegisterEvent(
+            event_type="specialist_seat_mandate_proposed",
+            entity_type="specialist_seat_mandate",
+            entity_id=str(mandate.id),
+            actor_user_id=proposer.id,
+            event_payload=json.dumps({
+                "specialist_seat_id": seat.id,
+                "version": mandate.version,
+                "title": mandate.title,
+                "status": "proposed",
+                "permissions_granted": False,
+            }),
+        ))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A mandate proposal or version change was recorded concurrently. Refresh the register.",
+        ) from None
+    return {"mandate": _mandate_payload(mandate), "message": "Mandate proposal recorded for central review. No new permissions were granted."}
+
+
+@router.post("/specialist-seat-mandates/{mandate_id}/decision")
+def decide_specialist_seat_mandate(
+    mandate_id: int,
+    payload: SpecialistSeatMandateDecision,
+    db: Session = Depends(get_db),
+    chair: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    mandate = db.get(SpecialistSeatMandate, mandate_id)
+    if mandate is None or mandate.status != "proposed":
+        raise HTTPException(status_code=404, detail="Pending specialist-seat mandate not found.")
+    seat = db.get(SpecialistSeat, mandate.specialist_seat_id)
+    if seat is None or seat.status != "active":
+        raise HTTPException(status_code=409, detail="The specialist seat is no longer active; mandate cannot be approved.")
+    if payload.decision == "approve":
+        active = db.scalar(select(SpecialistSeatMandate).where(
+            SpecialistSeatMandate.specialist_seat_id == seat.id,
+            SpecialistSeatMandate.status == "active",
+        ))
+        if active:
+            active.status = "superseded"
+    mandate.status = "active" if payload.decision == "approve" else "rejected"
+    mandate.reviewed_by_user_id = chair.id
+    mandate.decision_note = payload.note
+    mandate.decided_at = datetime.now(timezone.utc)
+    db.add(OrganisationRegisterEvent(
+        event_type=("specialist_seat_mandate_approved" if payload.decision == "approve" else "specialist_seat_mandate_rejected"),
+        entity_type="specialist_seat_mandate",
+        entity_id=str(mandate.id),
+        actor_user_id=chair.id,
+        event_payload=json.dumps({
+            "specialist_seat_id": seat.id,
+            "version": mandate.version,
+            "decision": payload.decision,
+            "decision_note": payload.note,
+            "permissions_granted": False,
+        }),
+    ))
+    db.commit()
+    return {
+        "mandate": _mandate_payload(mandate),
+        "message": "Mandate decision recorded. Approval defines the documented remit only; it does not automatically grant software permissions.",
+    }
 
 
 # Specialist-seat appointments are subordinate appointments only. They do not
