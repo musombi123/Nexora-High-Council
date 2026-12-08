@@ -44,3 +44,5 @@ See `docs/DEVELOPMENT.md`. Copy `services/api/.env.example` to `services/api/.en
 
 
 Specialist-seat governance: proposals, Chair approval, rename/merge/retirement and append-only organisational register controls are implemented on the specialist-seat governance workstream. See the governance reporting documentation for the lifecycle and safeguards.
+
+- Versioned specialist-seat mandate proposals and central approval, including remit, deliverables, reporting, authority boundaries and success measures. Mandates are documentary policy records and do not automatically grant software permissions.
