@@ -315,6 +315,7 @@ class SpecialistSeatMandateDecision(BaseModel):
 class SpecialistWorkAssignmentCreate(BaseModel):
     specialist_seat_id: int = Field(gt=0)
     mandate_id: int = Field(gt=0)
+    cycle_reference: str | None = Field(default=None, min_length=3, max_length=64)
     assigned_to_user_id: int = Field(gt=0)
     title: str = Field(min_length=5, max_length=180)
     objective: str = Field(min_length=20, max_length=4000)
@@ -379,4 +380,39 @@ class SpecialistWorkDecision(BaseModel):
         cleaned = " ".join(value.split())
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful decision note.")
+        return cleaned
+
+
+
+class CouncilReportingCycleCreate(BaseModel):
+    cycle_reference: str = Field(min_length=3, max_length=64)
+    period_label: str = Field(min_length=2, max_length=100)
+    starts_at: datetime
+    ends_at: datetime
+
+    @field_validator("cycle_reference", "period_label")
+    @classmethod
+    def clean_cycle_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Cycle reference and period label cannot be blank.")
+        return cleaned
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Cycle dates must include a timezone offset.")
+        return value
+
+
+class CouncilReportingCycleClose(BaseModel):
+    note: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("note")
+    @classmethod
+    def clean_close_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful cycle closure note.")
         return cleaned

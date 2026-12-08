@@ -1147,3 +1147,126 @@ def test_work_assignment_cannot_be_updated_by_another_member(monkeypatch):
     })
     assert denied.status_code == 404
     assert client.get(f"/api/v1/work/assignments/{assignment_id}/history").status_code == 404
+
+
+def _open_cycle(cycle_reference="CYCLE-AUTO-01"):
+    return client.post("/api/v1/council/cycles", json={
+        "cycle_reference": cycle_reference,
+        "period_label": "Automated monitoring test cycle",
+        "starts_at": "2026-12-01T00:00:00+03:00",
+        "ends_at": "2026-12-31T23:59:59+03:00",
+    })
+
+
+def test_reporting_cycles_are_chair_controlled_and_close_with_immutable_snapshot(monkeypatch):
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Cycle Applicant",
+        "email": "cycle-applicant@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    denied = client.post("/api/v1/council/cycles", json={
+        "cycle_reference": "CYCLE-DENIED",
+        "period_label": "Not authorised",
+        "starts_at": "2026-12-01T00:00:00+03:00",
+        "ends_at": "2026-12-31T23:59:59+03:00",
+    })
+    assert denied.status_code == 403
+    assert client.get("/api/v1/council/cycles/dashboard").status_code == 403
+
+    client.post("/api/v1/auth/logout")
+    _create_chair(monkeypatch)
+    opened = _open_cycle()
+    assert opened.status_code == 201
+    cycle = opened.json()["cycle"]
+    assert cycle["status"] == "open"
+    assert _open_cycle().status_code == 409
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "cycle-applicant@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    report = client.post("/api/v1/reports", json={
+        "cycle_reference": "CYCLE-AUTO-01",
+        "task_title": "Submit cycle evidence",
+        "outcome": "completed",
+        "summary": "Cycle evidence submitted",
+        "details": "A member submitted evidence during the formal reporting window.",
+        "evidence_reference": "private://cycle/evidence-01",
+    })
+    assert report.status_code == 201
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "review-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    dashboard = client.get("/api/v1/council/cycles/dashboard")
+    assert dashboard.status_code == 200
+    metrics = dashboard.json()["cycles"][0]["live_metrics"]
+    assert metrics["reports_total"] == 1
+    assert metrics["reports_pending_review"] == 1
+
+    closed = client.post(f"/api/v1/council/cycles/{cycle['id']}/close", json={
+        "note": "The reporting window has ended and the Chair is preserving its recorded snapshot.",
+    })
+    assert closed.status_code == 200
+    snapshot = closed.json()["cycle"]["closure_snapshot"]
+    assert snapshot["metrics"]["reports_total"] == 1
+    assert snapshot["metrics"]["reports_pending_review"] == 1
+    assert client.post(f"/api/v1/council/cycles/{cycle['id']}/close", json={
+        "note": "Attempting to close the same reporting cycle a second time.",
+    }).status_code == 409
+    history = client.get(f"/api/v1/council/cycles/{cycle['id']}/history")
+    assert [event["event_type"] for event in history.json()["events"]] == ["cycle_opened", "cycle_closed"]
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "cycle-applicant@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    late_report = client.post("/api/v1/reports", json={
+        "cycle_reference": "CYCLE-AUTO-01",
+        "task_title": "Late cycle submission",
+        "outcome": "completed",
+        "summary": "Late report",
+        "details": "This report should not be attached to a closed cycle.",
+        "evidence_reference": "private://cycle/late",
+    })
+    assert late_report.status_code == 409
+
+
+def test_work_assignments_are_counted_in_their_reporting_cycle(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    opened = _open_cycle("CYCLE-WORK-01")
+    assert opened.status_code == 201
+    payload = _work_assignment_payload(member_id, specialist_id, mandate_id)
+    payload["cycle_reference"] = "CYCLE-WORK-01"
+    assignment = client.post("/api/v1/work/assignments", json=payload)
+    assert assignment.status_code == 201
+    assert assignment.json()["assignment"]["cycle_reference"] == "CYCLE-WORK-01"
+
+    dashboard = client.get("/api/v1/council/cycles/dashboard")
+    assert dashboard.status_code == 200
+    metrics = dashboard.json()["cycles"][0]["live_metrics"]
+    assert metrics["assignments_total"] == 1
+    assert metrics["assignments_accepted"] == 0
+
+
+def test_cycle_dates_require_timezone_and_end_after_start(monkeypatch):
+    _create_chair(monkeypatch)
+    missing_timezone = client.post("/api/v1/council/cycles", json={
+        "cycle_reference": "CYCLE-NO-TZ",
+        "period_label": "Missing timezone",
+        "starts_at": "2026-12-01T00:00:00",
+        "ends_at": "2026-12-31T23:59:59+03:00",
+    })
+    assert missing_timezone.status_code == 422
+    invalid_order = client.post("/api/v1/council/cycles", json={
+        "cycle_reference": "CYCLE-INVALID",
+        "period_label": "Invalid date order",
+        "starts_at": "2026-12-31T00:00:00+03:00",
+        "ends_at": "2026-12-01T00:00:00+03:00",
+    })
+    assert invalid_order.status_code == 422

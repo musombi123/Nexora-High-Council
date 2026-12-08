@@ -101,6 +101,38 @@ class OrganisationRegisterEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class CouncilReportingCycle(Base):
+    """Chair-controlled reporting window with an immutable closure snapshot."""
+
+    __tablename__ = "council_reporting_cycles"
+    __table_args__ = (UniqueConstraint("cycle_reference", name="uq_council_reporting_cycle_reference"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cycle_reference: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    period_label: Mapped[str] = mapped_column(String(100), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open", index=True)
+    created_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    closed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closure_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class CouncilReportingCycleEvent(Base):
+    """Append-only history for cycle creation and closure."""
+
+    __tablename__ = "council_reporting_cycle_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cycle_id: Mapped[int] = mapped_column(ForeignKey("council_reporting_cycles.id"), nullable=False, index=True)
+    actor_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    event_payload: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class CouncilReport(Base):
     """Accepted structured member report; evidence references remain private."""
 
@@ -299,6 +331,7 @@ class SpecialistWorkAssignment(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     specialist_seat_id: Mapped[int] = mapped_column(ForeignKey("specialist_seats.id"), nullable=False, index=True)
     mandate_id: Mapped[int] = mapped_column(ForeignKey("specialist_seat_mandates.id"), nullable=False, index=True)
+    cycle_reference: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     appointment_id: Mapped[int] = mapped_column(ForeignKey("specialist_seat_appointments.id"), nullable=False, index=True)
     assigned_to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     assigned_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
