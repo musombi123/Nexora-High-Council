@@ -123,17 +123,12 @@ def test_contributor_cannot_prepare_council_wide_brief():
     assert prepared.status_code == 403
 
 
-def test_brief_cannot_be_prepared_without_reports():
-    client.post("/api/v1/auth/signup", json={
-        "full_name": "Contributor Test",
-        "email": "contributor@example.com",
-        "password": "A-long-test-password-123!",
-        "has_desktop": True,
-    })
+def test_brief_cannot_be_prepared_without_reviewed_reports(monkeypatch):
+    _create_chair(monkeypatch)
     response = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1",
     })
-    assert response.status_code == 403
+    assert response.status_code == 409
 
 
 def test_contributor_cannot_prepare_another_users_reports():
