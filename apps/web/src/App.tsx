@@ -214,7 +214,10 @@ function App() {
       setLoading(true); setAuthError("");
       try {
         const user = await api<User>("/api/v1/auth/me");
-        const [appointment, bootstrapStatus] = await Promise.all([\n          api<{ is_chairperson: boolean; appointment: unknown }>("/api/v1/governance/me/appointment"),\n          api<{ established: boolean }>("/api/v1/governance/bootstrap-status"),\n        ]);
+        const [appointment, bootstrapStatus] = await Promise.all([
+          api<{ is_chairperson: boolean; appointment: unknown }>("/api/v1/governance/me/appointment"),
+          api<{ established: boolean }>("/api/v1/governance/bootstrap-status"),
+        ]);
         let seats: Seat[] = []; let applicants: Applicant[] = [];
         if (appointment.is_chairperson) {
           const [seatData, applicantData] = await Promise.all([
