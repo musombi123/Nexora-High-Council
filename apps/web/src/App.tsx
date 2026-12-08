@@ -16,9 +16,10 @@ type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: st
 type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
 type EligibleSpecialistMember = { id: number; full_name: string; email: string };
 type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };
-type WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };
+type WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; cycle_reference: string | null; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };
 type WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
 type WorkAppointee = { specialist_seat_id: number; user_id: number; member_name: string; member_email: string; status: string };
+type ReportingCycle = { id: number; cycle_reference: string; period_label: string; starts_at: string; ends_at: string; status: string; live_metrics?: Record<string, number>; closure_snapshot?: { metrics: Record<string, number>; closure_note: string; interpretation: string } | null };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -488,6 +489,8 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   const [seats, setSeats] = useState<WorkSeat[]>([]);
   const [mandates, setMandates] = useState<SpecialistMandate[]>([]);
   const [appointees, setAppointees] = useState<WorkAppointee[]>([]);
+  const [cycles, setCycles] = useState<ReportingCycle[]>([]);
+  const [cycleReference, setCycleReference] = useState("");
   const [seatId, setSeatId] = useState("");
   const [mandateId, setMandateId] = useState("");
   const [memberId, setMemberId] = useState("");
@@ -512,6 +515,8 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
         const work = await api<{ assignments: WorkAssignment[] }>("/api/v1/work/mine");
         setAssignments(work.assignments);
       }
+      const cycleResult = await api<{ cycles: ReportingCycle[] }>("/api/v1/council/cycles");
+      setCycles(cycleResult.cycles);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load work assignments."); }
   }, [isChair]);
 
@@ -524,12 +529,12 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
         method: "POST",
         body: JSON.stringify({
           specialist_seat_id: Number(seatId), mandate_id: Number(mandateId),
-          assigned_to_user_id: Number(memberId), ...draft,
+          assigned_to_user_id: Number(memberId), cycle_reference: cycleReference || null, ...draft,
           due_at: draft.due_at ? new Date(draft.due_at).toISOString() : null,
         }),
       });
       setNotice("Assignment #" + result.assignment.id + " recorded against its approved mandate.");
-      setDraft({ title: "", objective: "", deliverable: "", acceptance_criteria: "", due_at: "" });
+      setDraft({ title: "", objective: "", deliverable: "", acceptance_criteria: "", due_at: "" }); setCycleReference("");
       await load();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Assignment failed."); }
     finally { setBusy(false); }
@@ -579,6 +584,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
         <label>Specialist seat<select required value={seatId} onChange={e => { setSeatId(e.target.value); setMandateId(""); }}><option value="">Select active seat</option>{seats.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}</select></label>
         <label>Approved mandate version<select required value={mandateId} onChange={e => setMandateId(e.target.value)}><option value="">Select active mandate</option>{availableMandates.map(item => <option key={item.id} value={item.id}>{item.title} · v{item.version}</option>)}</select></label>
         <label>Active specialist appointee<select required value={memberId} onChange={e => setMemberId(e.target.value)}><option value="">Select eligible member</option>{availableAppointees.map(item => <option key={item.user_id} value={item.user_id}>{item.member_name} · {item.member_email}</option>)}</select></label>
+        <label>Reporting cycle (optional)<select value={cycleReference} onChange={e => setCycleReference(e.target.value)}><option value="">No cycle association</option>{cycles.filter(cycle => cycle.status === "open").map(cycle => <option key={cycle.id} value={cycle.cycle_reference}>{cycle.period_label} · {cycle.cycle_reference}</option>)}</select></label>
         <label>Assignment title<input required minLength={5} maxLength={180} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
         <label>Objective<textarea required minLength={20} value={draft.objective} onChange={e => setDraft(v => ({ ...v, objective: e.target.value }))} /></label>
         <label>Required deliverable<textarea required minLength={10} value={draft.deliverable} onChange={e => setDraft(v => ({ ...v, deliverable: e.target.value }))} /></label>
@@ -590,7 +596,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
     <div className="specialist-form-block">
       <div className="review-toolbar"><h3>{isChair ? "Work assignment register" : "My assigned work"} ({assignments.length})</h3><button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div>
       {assignments.length ? assignments.map(item => <article className="specialist-proposal-card" key={item.id}>
-        <div className="review-card-head"><div><strong>#{item.id} · {item.title}</strong><span>Seat #{item.specialist_seat_id} · Mandate #{item.mandate_id}{item.due_at ? " · Due " + new Date(item.due_at).toLocaleString() : ""}</span></div><span className="review-state">{item.status.toUpperCase().replaceAll("_", " ")}</span></div>
+        <div className="review-card-head"><div><strong>#{item.id} · {item.title}</strong><span>Seat #{item.specialist_seat_id} · Mandate #{item.mandate_id}{item.cycle_reference ? " · Cycle " + item.cycle_reference : ""}{item.due_at ? " · Due " + new Date(item.due_at).toLocaleString() : ""}</span></div><span className="review-state">{item.status.toUpperCase().replaceAll("_", " ")}</span></div>
         <p><strong>Objective:</strong> {item.objective}</p><p><strong>Deliverable:</strong> {item.deliverable}</p><p><strong>Acceptance criteria:</strong> {item.acceptance_criteria}</p>
         {item.progress_note && <p><strong>Latest update:</strong> {item.progress_note}</p>}
         {item.evidence_references.length > 0 && <p><strong>Evidence references:</strong> {item.evidence_references.join(" · ")}</p>}
@@ -773,6 +779,7 @@ function ChairReviewPanel() {
         <button className="review-reject" disabled={busy} onClick={() => decide(report, "rejected")}>Reject</button>
       </div>
     </article>)}</div> : <div className="empty-inline">The central review queue is clear. New submissions will appear here.</div>}
+    <ReportingCyclePanel />
     <div className="brief-build">
       <div className="panel-title"><div><div className="eyebrow">COUNCIL-WIDE REPORTING</div><h2>Prepare Council Brief</h2></div><FileText size={19} /></div>
       <p>Only accepted and verified reports enter the snapshot. Leave the cycle reference blank to include all currently eligible reports.</p>
@@ -826,7 +833,7 @@ function ReportingPanel() {
         body: JSON.stringify({ task_title: taskTitle, outcome, summary, details, evidence_reference: evidence, cycle_reference: cycleReference || null }),
       });
       setNotice(`Report #${result.id} submitted under ${result.seat_attribution}. It is awaiting central review.`);
-      setTaskTitle(""); setSummary(""); setDetails(""); setEvidence(""); setCycleReference("");
+      setTaskTitle(""); setSummary(""); setDetails(""); setEvidence(""); setCycleReference(""); setCycleReference("");
       await loadMine();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Report submission failed."); }
     finally { setBusy(false); }
@@ -836,7 +843,8 @@ function ReportingPanel() {
     <div className="reporting-note"><strong>Authenticated reporting</strong><span>Your submissions are private to your account until central review. Submission does not mean acceptance or verification.</span></div>
     <form className="report-form" onSubmit={submitReport}>
       <label>Task or work item<input required minLength={3} maxLength={180} value={taskTitle} onChange={e => setTaskTitle(e.target.value)} placeholder="What work are you reporting?" /></label>
-      <label>Reporting cycle<select value={cycleReference} onChange={e => setCycleReference(e.target.value)}><option value="">Unassigned / general report</option>{cycles.map(cycle => <option key={cycle.id} value={cycle.cycle_reference}>{cycle.period_label} · {cycle.cycle_reference}</option>)}</select></label>\n      <label>Outcome<select value={outcome} onChange={e => setOutcome(e.target.value)}><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="needs_attention">Needs attention</option><option value="failed">Failed</option></select></label>
+      <label>Reporting cycle<select value={cycleReference} onChange={e => setCycleReference(e.target.value)}><option value="">Unassigned / general report</option>{cycles.map(cycle => <option key={cycle.id} value={cycle.cycle_reference}>{cycle.period_label} · {cycle.cycle_reference}</option>)}</select></label>\n      <label>Reporting cycle<select value={cycleReference} onChange={e => setCycleReference(e.target.value)}><option value="">Unassigned / general report</option>{cycles.map(cycle => <option key={cycle.id} value={cycle.cycle_reference}>{cycle.period_label} · {cycle.cycle_reference}</option>)}</select></label>
+      <label>Outcome<select value={outcome} onChange={e => setOutcome(e.target.value)}><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="needs_attention">Needs attention</option><option value="failed">Failed</option></select></label>
       <label>Short summary<input required minLength={3} maxLength={500} value={summary} onChange={e => setSummary(e.target.value)} /></label>
       <label>Details<textarea required minLength={3} maxLength={10000} rows={3} value={details} onChange={e => setDetails(e.target.value)} /></label>
       <label>Evidence reference<input required minLength={3} maxLength={500} value={evidence} onChange={e => setEvidence(e.target.value)} placeholder="URL, document reference, or evidence ID" /></label>
