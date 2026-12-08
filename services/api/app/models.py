@@ -56,6 +56,35 @@ class SpecialistSeat(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    successor_seat_id: Mapped[int | None] = mapped_column(ForeignKey("specialist_seats.id"), nullable=True)
+
+
+class SpecialistSeatChangeProposal(Base):
+    """Chair-reviewed rename, merge or retirement request for an active specialist seat."""
+
+    __tablename__ = "specialist_seat_change_proposals"
+    __table_args__ = (
+        Index(
+            "uq_pending_specialist_seat_change",
+            "specialist_seat_id",
+            unique=True,
+            sqlite_where=text("status = 'pending'"),
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    specialist_seat_id: Mapped[int] = mapped_column(ForeignKey("specialist_seats.id"), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    requested_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    successor_seat_id: Mapped[int | None] = mapped_column(ForeignKey("specialist_seats.id"), nullable=True)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    proposed_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    reviewed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class OrganisationRegisterEvent(Base):
