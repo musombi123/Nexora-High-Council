@@ -651,3 +651,203 @@ def test_specialist_rename_merge_and_retirement_are_central_and_historical(monke
     assert by_id[first]["status"] == "merged"
     assert by_id[first]["successor_seat_id"] == second
     assert by_id[second]["status"] == "retired"
+
+
+def _prepare_member_and_active_specialist(monkeypatch, member_email="specialist-member@example.com"):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "specialist-appointment-secret")
+    chair_signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Appointment Chair",
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert chair_signup.status_code == 201
+    assert client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "specialist-appointment-secret"},
+    ).status_code == 201
+
+    client.post("/api/v1/auth/logout")
+    member = client.post("/api/v1/auth/signup", json={
+        "full_name": "Approved Specialist Member",
+        "email": member_email,
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert member.status_code == 201
+    member_id = member.json()["id"]
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    permanent = client.post("/api/v1/governance/appointments", json={
+        "user_id": member_id,
+        "seat_slug": "engine",
+        "reason": "Approved as a member through the permanent-seat appointment process.",
+    })
+    assert permanent.status_code == 201
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": member_email,
+        "password": "A-long-test-password-123!",
+    })
+    proposal = client.post("/api/v1/governance/specialist-seats/proposals", json={
+        "code": "specialist-runtime-tools",
+        "name": "Runtime Tools",
+        "parent_seat_slug": "engine",
+        "rationale": "A dedicated specialist workstream is required for runtime tooling and support.",
+    })
+    assert proposal.status_code == 201
+    specialist_id = proposal.json()["specialist_seat_id"]
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    approved = client.post(f"/api/v1/governance/specialist-seats/{specialist_id}/decision", json={
+        "decision": "approve",
+        "note": "The proposed specialist scope is approved under the Engine seat.",
+    })
+    assert approved.status_code == 200
+    return member_id, specialist_id
+
+
+def test_specialist_appointment_is_chair_only_and_does_not_escalate_authority(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch)
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    denied = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": member_id,
+        "reason": "The member requests appointment to this specialist workstream.",
+    })
+    assert denied.status_code == 403
+    assert client.get("/api/v1/governance/specialist-seat-appointments/register").status_code == 403
+    assert client.get("/api/v1/governance/specialist-seat-appointments/mine").json()["appointments"] == []
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    appointed = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": member_id,
+        "reason": "The member is appointed to this approved specialist workstream.",
+    })
+    assert appointed.status_code == 201
+    assert appointed.json()["authority_scope"] == "specialist_seat_only"
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    mine = client.get("/api/v1/governance/specialist-seat-appointments/mine")
+    assert mine.status_code == 200
+    assert len(mine.json()["appointments"]) == 1
+    permanent = client.get("/api/v1/governance/me/appointment").json()
+    assert permanent["is_chairperson"] is False
+    assert permanent["appointment"]["seat_slug"] == "engine"
+
+
+def test_specialist_appointment_rejects_applicant_chair_and_inactive_seat(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch)
+    client.post("/api/v1/auth/logout")
+    applicant = client.post("/api/v1/auth/signup", json={
+        "full_name": "Unapproved Applicant",
+        "email": "unapproved-specialist@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    applicant_id = applicant.json()["id"]
+    # The Chair cannot appoint an applicant merely by selecting them.
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    rejected = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": applicant_id,
+        "reason": "Attempt to appoint an account that has not become a member.",
+    })
+    assert rejected.status_code == 422
+    chair_id = client.get("/api/v1/auth/me").json()["id"]
+    chair_rejected = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": chair_id,
+        "reason": "Attempt to appoint the Chairperson to a subordinate specialist seat.",
+    })
+    assert chair_rejected.status_code == 409
+
+    # A proposed seat is not appointable before central approval.
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    proposed = client.post("/api/v1/governance/specialist-seats/proposals", json={
+        "code": "pending-specialist-tools",
+        "name": "Pending Specialist Tools",
+        "parent_seat_slug": "engine",
+        "rationale": "A possible workstream is submitted for future central consideration.",
+    })
+    pending_id = proposed.json()["specialist_seat_id"]
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    inactive = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": pending_id,
+        "user_id": member_id,
+        "reason": "Attempt to occupy a seat that is not approved and active.",
+    })
+    assert inactive.status_code == 409
+
+
+def test_specialist_appointment_unique_occupancy_and_historical_reappointment(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch)
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    first = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": member_id,
+        "reason": "Initial appointment to the approved specialist workstream.",
+    })
+    assert first.status_code == 201
+    duplicate_user = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": member_id,
+        "reason": "Attempt to create a second active appointment for one member.",
+    })
+    assert duplicate_user.status_code == 409
+
+    vacated = client.post(
+        f"/api/v1/governance/specialist-seat-appointments/{first.json()['appointment_id']}/vacate",
+        json={"reason": "The initial appointment period has concluded."},
+    )
+    assert vacated.status_code == 200
+
+    again = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": member_id,
+        "reason": "The member is reappointed following a fresh central decision.",
+    })
+    assert again.status_code == 201
+    history = client.get("/api/v1/governance/specialist-seat-appointments/register").json()["appointments"]
+    member_history = [row for row in history if row["user_id"] == member_id]
+    assert len(member_history) == 2
+    assert {row["status"] for row in member_history} == {"active", "vacated"}
+    assert client.get("/api/v1/auth/me").json()["status"] == "chairperson"
