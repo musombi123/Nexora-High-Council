@@ -250,8 +250,9 @@ def _cycle_payload(cycle: CouncilReportingCycle, db: Session, include_metrics: b
         "status": cycle.status,
         "created_at": cycle.created_at.isoformat(),
         "closed_at": cycle.closed_at.isoformat() if cycle.closed_at else None,
-        "closure_snapshot": json.loads(cycle.closure_snapshot) if cycle.closure_snapshot else None,
     }
+    if include_metrics and cycle.closure_snapshot:
+        result["closure_snapshot"] = json.loads(cycle.closure_snapshot)
     if include_metrics and cycle.status == "open":
         result["live_metrics"] = _cycle_counts(db, cycle.cycle_reference)
     return result
@@ -304,7 +305,7 @@ def list_reporting_cycles(
     cycles = db.scalars(select(CouncilReportingCycle).order_by(
         CouncilReportingCycle.created_at.desc(), CouncilReportingCycle.id.desc()
     ).limit(100)).all()
-    return {"cycles": [_cycle_payload(cycle, db) for cycle in cycles]}
+    return {"cycles": [_cycle_payload(cycle, db, include_metrics=False) for cycle in cycles]}
 
 
 @router.get("/council/cycles/dashboard")
@@ -358,7 +359,7 @@ def close_reporting_cycle(
     ))
     db.commit()
     db.refresh(cycle)
-    return {"cycle": _cycle_payload(cycle, db, include_metrics=False), "message": "Cycle closed. Its reporting snapshot is preserved; existing assignments and report history remain available."}
+    return {"cycle": _cycle_payload(cycle, db, include_metrics=True), "message": "Cycle closed. Its reporting snapshot is preserved; existing assignments and report history remain available."}
 
 
 @router.get("/council/cycles/{cycle_id}/history")
