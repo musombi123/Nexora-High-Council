@@ -300,6 +300,20 @@ def vacate_seat(
     }
 
 
+@router.get("/specialist-seats")
+def active_specialist_seats(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> dict[str, object]:
+    rows = db.scalars(select(SpecialistSeat).where(
+        SpecialistSeat.status == "active"
+    ).order_by(SpecialistSeat.parent_seat_slug.asc(), SpecialistSeat.name.asc())).all()
+    return {"specialist_seats": [{
+        "id": item.id, "code": item.code, "name": item.name,
+        "parent_seat_slug": item.parent_seat_slug,
+    } for item in rows]}
+
+
 # Specialist seats are dynamic Level 3 records. The six Level 2 seats remain
 # application-owned constants and are never mutated by these endpoints.
 @router.get("/specialist-seats/register")
