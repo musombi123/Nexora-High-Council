@@ -140,3 +140,32 @@ def test_brief_cannot_be_prepared_without_reports():
         "period_label": "Week 1",
     })
     assert response.status_code == 409
+
+
+def test_contributor_cannot_prepare_another_users_reports():
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "First Contributor",
+        "email": "first@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    submitted = client.post("/api/v1/reports", json={
+        "task_title": "Private contributor task",
+        "outcome": "completed",
+        "summary": "Private report summary",
+        "details": "Private details for the first contributor.",
+        "evidence_reference": "https://example.test/private-evidence",
+    })
+    assert submitted.status_code == 201
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Second Contributor",
+        "email": "second@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert client.get("/api/v1/reports/mine").json()["reports"] == []
+    response = client.post("/api/v1/council/briefs/prepare", json={
+        "period_label": "Week 1",
+    })
+    assert response.status_code == 409
