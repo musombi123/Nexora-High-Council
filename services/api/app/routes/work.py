@@ -9,6 +9,7 @@ from app.db import get_db
 from app.domain.authority import require_chairperson
 from app.models import (
     ChairpersonAuthority,
+    CouncilReportingCycle,
     OrganisationRegisterEvent,
     SpecialistSeat,
     SpecialistSeatAppointment,
@@ -41,6 +42,7 @@ def _payload(item: SpecialistWorkAssignment) -> dict[str, object]:
         "id": item.id,
         "specialist_seat_id": item.specialist_seat_id,
         "mandate_id": item.mandate_id,
+        "cycle_reference": item.cycle_reference,
         "appointment_id": item.appointment_id,
         "assigned_to_user_id": item.assigned_to_user_id,
         "assigned_by_user_id": item.assigned_by_user_id,
@@ -117,9 +119,18 @@ def create_work_assignment(
     if payload.due_at is not None and payload.due_at.tzinfo is None:
         raise HTTPException(status_code=422, detail="Due date must include a timezone offset.")
 
+    cycle = None
+    if payload.cycle_reference:
+        cycle = db.scalar(select(CouncilReportingCycle).where(
+            CouncilReportingCycle.cycle_reference == payload.cycle_reference.strip()
+        ))
+        if cycle is None or cycle.status != "open":
+            raise HTTPException(status_code=409, detail="Work can only be assigned to an existing open reporting cycle.")
+
     assignment = SpecialistWorkAssignment(
         specialist_seat_id=seat.id,
         mandate_id=mandate.id,
+        cycle_reference=cycle.cycle_reference if cycle else None,
         appointment_id=appointment.id,
         assigned_to_user_id=member.id,
         assigned_by_user_id=chair.id,
@@ -136,6 +147,7 @@ def create_work_assignment(
     _event(db, assignment, chair, "assigned", {
         "specialist_seat_id": seat.id,
         "mandate_id": mandate.id,
+        "cycle_reference": cycle.cycle_reference if cycle else None,
         "mandate_version": mandate.version,
         "appointment_id": appointment.id,
         "assigned_to_user_id": member.id,
