@@ -147,3 +147,20 @@ An approved mandate documents the role's remit. It does not automatically create
 
 
 Mandate revision note: each approval must retain the preceding version and its decision record; a proposal remains non-operative until the central decision is committed successfully.
+
+
+## 17. Specialist work allocation and delivery acceptance
+
+The Chair may issue a bounded work assignment only when all of the following are true:
+- The target Level 3 specialist seat is active.
+- The selected mandate is the currently approved active version for that same seat.
+- The assignee is the active appointee of that specialist seat.
+- The assignee remains an approved member.
+
+Each assignment records its objective, required deliverable, acceptance criteria, optional timezone-aware due date, mandate version, appointment reference, issuer and assigned member. Assignment does not create authority over other members, teams, budgets, systems or decisions.
+
+The assigned appointee may record progress, blockers and evidence references, then submit the deliverable for central review. Submission is not acceptance. Only the Chair may accept a submitted deliverable, request changes or cancel an open assignment. Acceptance requires a submission note and at least one evidence reference. Closed assignments cannot be silently reopened.
+
+Assignment events are append-only and record issuance, progress updates, submission and central decisions. Members can read only their own assignments and history; the Chair can read the central register. A specialist appointment ending removes the member's ability to update that assignment. Existing assignment history remains retained.
+
+No free-text mandate field is interpreted as a software permission. The current assignment issuer is the Chair only; broader delegation is not enabled until a separate permission model is approved.
