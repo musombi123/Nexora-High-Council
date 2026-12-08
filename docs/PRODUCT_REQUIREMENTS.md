@@ -164,3 +164,19 @@ The assigned appointee may record progress, blockers and evidence references, th
 Assignment events are append-only and record issuance, progress updates, submission and central decisions. Members can read only their own assignments and history; the Chair can read the central register. A specialist appointment ending removes the member's ability to update that assignment. Existing assignment history remains retained.
 
 No free-text mandate field is interpreted as a software permission. The current assignment issuer is the Chair only; broader delegation is not enabled until a separate permission model is approved.
+
+
+## 18. Controlled reporting cycles and accountability monitoring
+
+The Chair may open a reporting cycle with a unique reference, period label and timezone-aware start/end timestamps. Reports and specialist assignments may be associated with an open cycle. Submissions and assignments that specify a cycle reference must reference a registered, open cycle; closed cycles reject new linked reports and assignments.
+
+The Chair dashboard calculates live operational counts from recorded records:
+- Specialist assignments issued, overdue, blocked, submitted for acceptance and accepted.
+- Submitted assignments with no evidence references.
+- Reports submitted, pending review, correction requested, accepted, verified and rejected.
+
+Overdue status is derived from a due date and a non-terminal assignment state. It is not a background notification or an automatic finding of non-performance. Counts are not performance scores and do not infer misconduct, quality or effort.
+
+The Chair closes a cycle with a reasoned note. The system preserves a closure snapshot containing the counts, timestamp, closing Chair and interpretation boundary. Closure is one-way; it does not erase records, accept deliverables, verify reports or close individual assignments. Cycle creation and closure are append-only events. Historical snapshots remain available for audit.
+
+Monitoring is calculated when the dashboard is requested. Scheduled reminders, background jobs and WhatsApp distribution remain separate future work and must not be claimed as active automation until implemented and tested.
