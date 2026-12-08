@@ -1,4 +1,5 @@
 import hmac
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -39,6 +40,17 @@ def bootstrap_chairperson(
 
     if db.get(ChairpersonAuthority, 1) is not None:
         raise HTTPException(status_code=409, detail="A Chairperson has already been established.")
+    existing_seat = db.scalar(
+        select(SeatAppointment).where(
+            SeatAppointment.user_id == user.id,
+            SeatAppointment.status == "active",
+        )
+    )
+    if existing_seat:
+        raise HTTPException(
+            status_code=409,
+            detail="A permanent-seat holder cannot become Chairperson while holding that seat.",
+        )
 
     authority = ChairpersonAuthority(id=1, user_id=user.id)
     db.add(authority)
@@ -135,6 +147,9 @@ def appoint_member(
     member = db.get(User, payload.user_id)
     if member is None:
         raise HTTPException(status_code=404, detail="Applicant account not found.")
+    chair_authority = db.get(ChairpersonAuthority, 1)
+    if chair_authority and chair_authority.user_id == member.id:
+        raise HTTPException(status_code=409, detail="The Chairperson is separate from the six permanent seats.")
     if seat.requires_desktop and not member.has_desktop:
         raise HTTPException(
             status_code=422,
@@ -176,9 +191,8 @@ def appoint_member(
             entity_type="seat_appointment",
             entity_id=str(appointment.id),
             actor_user_id=chair.id,
-            event_payload=(
-                f'{{"user_id":{member.id},"seat_slug":"{seat.slug}",'
-                f'"reason":{__import__("json").dumps(payload.reason)}}}'
+            event_payload=json.dumps(
+                {"user_id": member.id, "seat_slug": seat.slug, "reason": payload.reason}
             ),
         )
     )
@@ -227,9 +241,12 @@ def vacate_seat(
             entity_type="seat_appointment",
             entity_id=str(appointment.id),
             actor_user_id=chair.id,
-            event_payload=(
-                f'{{"user_id":{appointment.user_id},"seat_slug":"{appointment.seat_slug}",'
-                f'"reason":{__import__("json").dumps(payload.reason)}}}'
+            event_payload=json.dumps(
+                {
+                    "user_id": appointment.user_id,
+                    "seat_slug": appointment.seat_slug,
+                    "reason": payload.reason,
+                }
             ),
         )
     )
