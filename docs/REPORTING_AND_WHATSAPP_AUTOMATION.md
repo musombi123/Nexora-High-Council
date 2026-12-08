@@ -148,3 +148,23 @@ This phase deliberately grants no unapproved operational powers. Specialist appo
 The platform now supports versioned proposals for each active specialist seat. A mandate records purpose, responsibilities, outputs, reporting requirements, authority boundaries, working interfaces and success measures. The Chair reviews proposals and records a reasoned central decision. Approved versions supersede prior approved versions while retaining the historical record.
 
 Mandate approval is not a permission grant. The application must not infer roles, API access, financial authority, Council votes or appointment powers from free-text mandate fields. Any future operational permission model must use explicit, separately approved capabilities with narrow scope and tests. No office duties are pre-populated as constitutional fact; they must be proposed and centrally approved.
+
+
+## 11. Specialist work allocation and evidence-based acceptance
+
+The operational delivery layer is separate from the constitutional register and mandate approval. The Chair issues a work assignment only against an active specialist seat, its current approved mandate version and the active specialist-seat appointment of an approved member.
+
+An assignment captures:
+- Objective and required deliverable.
+- Explicit acceptance criteria.
+- Optional timezone-aware due date.
+- The exact approved mandate and appointment records used at issuance.
+- The issuing Chair and assigned appointee.
+
+The assigned member can record progress, blockers and evidence references. A submission must include a meaningful submission note and at least one evidence reference. It moves to 'submitted', not 'accepted'. The Chair then records one of three decisions: accept, request changes, or cancel. Acceptance is a separate event and requires a submitted deliverable with evidence. A requested revision returns the assignment to 'in_progress'; cancellation and acceptance are terminal states.
+
+Every assignment lifecycle change is recorded in an append-only assignment event history and the organisational register for central decisions. Members can access only their own assignment records and history. Chair-only register and decision routes are authorised by the API. A member whose specialist appointment is no longer active cannot continue updating the assignment. Historical records are retained.
+
+This phase intentionally keeps assignment authority Chair-only. It does not derive permissions from mandate text, confer management authority over other people, or create budget, Council voting, appointment or policy powers. Reassignment and delegated issuing authority are not enabled. If the mandate is superseded after assignment, the assignment retains its original mandate-version reference for audit; new assignments must use the currently active mandate.
+
+This is an operational tracking layer, not a background auto-task generator. The system structures, records, monitors and prepares evidence-based reports for human decisions; it does not invent duties, fabricate evidence, or automatically declare work complete.
