@@ -1389,6 +1389,9 @@ def test_chair_can_configure_automation_policy_and_view_run_history(monkeypatch)
     })
     assert updated.status_code == 200
     assert updated.json()["reminder_window_hours"] == 48
+    policy_events = client.get("/api/v1/automation/policy/events")
+    assert policy_events.status_code == 200
+    assert policy_events.json()["events"][0]["decision_note"] == "Maintain central escalation for blocked assignments."
     run = client.post("/api/v1/automation/run-now")
     assert run.status_code == 200
     assert run.json()["status"] == "succeeded"
@@ -1429,3 +1432,32 @@ def test_disabled_automation_policy_records_successful_noop(monkeypatch):
     assert run.json()["created_notifications"] == {
         "due_soon": 0, "overdue": 0, "blocked": 0,
     }
+
+
+def test_member_preference_is_respected_by_scheduled_deadline_evaluation(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    payload = _work_assignment_payload(member_id, specialist_id, mandate_id)
+    payload["due_at"] = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    created = client.post("/api/v1/work/assignments", json=payload)
+    assert created.status_code == 201
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "work-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    saved = client.put("/api/v1/automation/preferences", json={
+        "category": "due_soon", "in_app_enabled": False,
+    })
+    assert saved.status_code == 200
+
+    settings.automation_job_token = "preference-job-test-secret"
+    run = client.post("/api/v1/automation/run", headers={
+        "X-Automation-Job-Token": "preference-job-test-secret",
+    })
+    settings.automation_job_token = ""
+    assert run.status_code == 200
+    assert run.json()["created_notifications"]["due_soon"] == 0
+    inbox = client.get("/api/v1/automation/notifications")
+    assert inbox.status_code == 200
+    assert inbox.json()["notifications"] == []
