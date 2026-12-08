@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.domain.authority import require_chairperson
 from app.models import (
+    ChairpersonAuthority,
     OrganisationRegisterEvent,
     SpecialistSeat,
     SpecialistSeatAppointment,
@@ -261,10 +262,8 @@ def work_assignment_history(
     assignment = db.get(SpecialistWorkAssignment, assignment_id)
     if assignment is None:
         raise HTTPException(status_code=404, detail="Work assignment not found.")
-    is_chair = db.scalar(select(OrganisationRegisterEvent).where(
-        OrganisationRegisterEvent.event_type == "chairperson_bootstrapped",
-        OrganisationRegisterEvent.actor_user_id == user.id,
-    )) is not None
+    authority = db.get(ChairpersonAuthority, 1)
+    is_chair = bool(authority and authority.user_id == user.id)
     if assignment.assigned_to_user_id != user.id and not is_chair:
         raise HTTPException(status_code=404, detail="Work assignment not found.")
     events = db.scalars(
