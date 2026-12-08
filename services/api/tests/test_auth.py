@@ -1385,6 +1385,7 @@ def test_chair_can_configure_automation_policy_and_view_run_history(monkeypatch)
         "reminder_window_hours": 48,
         "notify_chair_on_overdue": False,
         "notify_chair_on_blocked": True,
+        "decision_note": "Maintain central escalation for blocked assignments.",
     })
     assert updated.status_code == 200
     assert updated.json()["reminder_window_hours"] == 48
@@ -1409,6 +1410,7 @@ def test_non_chair_cannot_change_global_automation_policy():
         "reminder_window_hours": 48,
         "notify_chair_on_overdue": False,
         "notify_chair_on_blocked": False,
+        "decision_note": "Pause central escalation during controlled policy review.",
     })
     assert denied.status_code == 403
     assert client.get("/api/v1/automation/runs").status_code == 403
