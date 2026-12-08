@@ -168,3 +168,14 @@ Every assignment lifecycle change is recorded in an append-only assignment event
 This phase intentionally keeps assignment authority Chair-only. It does not derive permissions from mandate text, confer management authority over other people, or create budget, Council voting, appointment or policy powers. Reassignment and delegated issuing authority are not enabled. If the mandate is superseded after assignment, the assignment retains its original mandate-version reference for audit; new assignments must use the currently active mandate.
 
 This is an operational tracking layer, not a background auto-task generator. The system structures, records, monitors and prepares evidence-based reports for human decisions; it does not invent duties, fabricate evidence, or automatically declare work complete.
+
+
+## 12. Reporting cycles and live accountability monitoring
+
+The Chair opens each reporting cycle with a unique reference, period label, and timezone-aware start/end dates. Members may attach reports to an open cycle; the Chair may associate specialist assignments with that same cycle. The API rejects new linked submissions or assignments when the cycle is unknown or closed.
+
+The authenticated cycle register exposes cycle metadata. The Chair-only dashboard calculates counts from recorded data: assignment totals, overdue assignments, blocked assignments, submitted assignments awaiting acceptance, accepted assignments, submitted work missing evidence references, and report totals by review status. Overdue is derived from the due date and current assignment state; it is not a judgement about a member.
+
+Cycle closure records a reasoned Chair note and preserves a snapshot of the calculated counts, close timestamp and closing authority. An append-only event history records opening and closure. A cycle cannot be closed twice. Closing a cycle does not accept work, verify reports, erase source records or silently terminate assignments.
+
+The monitor is request-driven live calculation, not a scheduled worker. It does not currently send automatic reminders or autonomously prepare WhatsApp messages. The existing WhatsApp flow remains Chair-approved, click-to-open and manually sent by a human.
