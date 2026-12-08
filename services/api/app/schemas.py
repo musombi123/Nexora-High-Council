@@ -233,6 +233,7 @@ class SpecialistSeatChangeDecision(BaseModel):
 
 
 class SpecialistSeatAppointmentCreate(BaseModel):
+    specialist_seat_id: int = Field(gt=0)
     user_id: int = Field(gt=0)
     reason: str = Field(min_length=20, max_length=3000)
 
