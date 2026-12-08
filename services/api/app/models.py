@@ -259,6 +259,14 @@ class SpecialistSeatMandate(Base):
             sqlite_where=text("status = 'active'"),
             postgresql_where=text("status = 'active'"),
         ),
+        Index(
+            "uq_pending_specialist_seat_mandate",
+            "specialist_seat_id",
+            unique=True,
+            sqlite_where=text("status = 'proposed'"),
+            postgresql_where=text("status = 'proposed'"),
+        ),
+        UniqueConstraint("specialist_seat_id", "version", name="uq_specialist_mandate_version"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
