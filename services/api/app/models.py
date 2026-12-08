@@ -288,3 +288,44 @@ class SpecialistSeatMandate(Base):
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+
+class SpecialistWorkAssignment(Base):
+    """A Chair-issued deliverable tied to one active specialist appointment and mandate version."""
+
+    __tablename__ = "specialist_work_assignments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    specialist_seat_id: Mapped[int] = mapped_column(ForeignKey("specialist_seats.id"), nullable=False, index=True)
+    mandate_id: Mapped[int] = mapped_column(ForeignKey("specialist_seat_mandates.id"), nullable=False, index=True)
+    appointment_id: Mapped[int] = mapped_column(ForeignKey("specialist_seat_appointments.id"), nullable=False, index=True)
+    assigned_to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    assigned_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    objective: Mapped[str] = mapped_column(Text, nullable=False)
+    deliverable: Mapped[str] = mapped_column(Text, nullable=False)
+    acceptance_criteria: Mapped[str] = mapped_column(Text, nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="assigned", index=True)
+    progress_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    submission_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    evidence_references: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class SpecialistWorkAssignmentEvent(Base):
+    """Append-only audit history for assignment, progress, evidence and acceptance events."""
+
+    __tablename__ = "specialist_work_assignment_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("specialist_work_assignments.id"), nullable=False, index=True)
+    actor_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    event_payload: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
