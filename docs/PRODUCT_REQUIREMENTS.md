@@ -117,3 +117,12 @@ WhatsApp is a delivery channel only. The current workflow prepares a preview and
 Do not use unofficial WhatsApp Web automation or claim delivery from the manual hand-off.
 
 See [Governance Structure, Reporting Automation and WhatsApp Delivery](REPORTING_AND_WHATSAPP_AUTOMATION.md) for the architecture and implementation sequence.
+
+
+## 15. Specialist-seat lifecycle controls
+
+Authenticated participants may propose a specialist seat beneath one of the six protected permanent seats. A proposal records a unique stable code, proposed name, parent seat, rationale, proposer and timestamp. It remains proposed and cannot be treated as an active organisational position until the Chair approves it with a recorded decision note.
+
+The Chair may approve or reject creation proposals. Rename, merge and retirement are separate change proposals and do not alter the active register until approved. Merges must target another active specialist seat under the same permanent parent. The source record is retained with status `merged` and a successor reference. Retired records remain in the register and cannot be reactivated by reusing their code.
+
+All proposals and decisions create append-only organisational register events. The six permanent Level 2 seats are application-controlled constants; specialist-seat administration cannot create, delete, rename or merge them. Existing historical report references are not rewritten when a specialist seat is merged or retired.
