@@ -15,6 +15,7 @@ from app.domain.authority import require_chairperson
 from app.models import (
     AutomationJobRun,
     AutomationPolicy,
+    AutomationPolicyEvent,
     ChairpersonAuthority,
     CouncilAutomationDigest,
     GovernanceNotification,
@@ -47,6 +48,15 @@ class AutomationPolicyUpdate(BaseModel):
     reminder_window_hours: int = Field(ge=1, le=720)
     notify_chair_on_overdue: bool
     notify_chair_on_blocked: bool
+    decision_note: str = Field(min_length=10, max_length=1000)
+
+    @field_validator("decision_note")
+    @classmethod
+    def clean_decision_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful policy-change reason.")
+        return cleaned
 
 
 def _aware(value: datetime) -> datetime:
@@ -250,11 +260,13 @@ def get_automation_policy(
 ) -> dict[str, object]:
     policy = _get_policy(db)
     db.commit()
+    latest_event = db.scalar(select(AutomationPolicyEvent).order_by(AutomationPolicyEvent.id.desc()).limit(1))
     return {
         "enabled": policy.enabled,
         "reminder_window_hours": policy.reminder_window_hours,
         "notify_chair_on_overdue": policy.notify_chair_on_overdue,
         "notify_chair_on_blocked": policy.notify_chair_on_blocked,
+        "decision_note": latest_event.decision_note if latest_event else "",
         "updated_at": policy.updated_at.isoformat(),
     }
 
@@ -266,20 +278,50 @@ def update_automation_policy(
     chair: User = Depends(require_chairperson),
 ) -> dict[str, object]:
     policy = _get_policy(db)
+    before = {
+        "enabled": policy.enabled,
+        "reminder_window_hours": policy.reminder_window_hours,
+        "notify_chair_on_overdue": policy.notify_chair_on_overdue,
+        "notify_chair_on_blocked": policy.notify_chair_on_blocked,
+    }
     policy.enabled = payload.enabled
     policy.reminder_window_hours = payload.reminder_window_hours
     policy.notify_chair_on_overdue = payload.notify_chair_on_overdue
     policy.notify_chair_on_blocked = payload.notify_chair_on_blocked
     policy.updated_by_user_id = chair.id
     policy.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    return {
+    after = {
         "enabled": policy.enabled,
         "reminder_window_hours": policy.reminder_window_hours,
         "notify_chair_on_overdue": policy.notify_chair_on_overdue,
         "notify_chair_on_blocked": policy.notify_chair_on_blocked,
-        "updated_at": policy.updated_at.isoformat(),
     }
+    db.add(AutomationPolicyEvent(
+        actor_user_id=chair.id,
+        before_json=json.dumps(before, sort_keys=True),
+        after_json=json.dumps(after, sort_keys=True),
+        decision_note=payload.decision_note,
+    ))
+    db.commit()
+    return {**after, "decision_note": payload.decision_note, "updated_at": policy.updated_at.isoformat()}
+
+
+@router.get("/policy/events")
+def list_automation_policy_events(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.scalars(select(AutomationPolicyEvent).order_by(
+        AutomationPolicyEvent.created_at.desc(), AutomationPolicyEvent.id.desc()
+    ).limit(50)).all()
+    return {"events": [{
+        "id": row.id,
+        "actor_user_id": row.actor_user_id,
+        "before": json.loads(row.before_json),
+        "after": json.loads(row.after_json),
+        "decision_note": row.decision_note,
+        "created_at": row.created_at.isoformat(),
+    } for row in rows]}
 
 
 @router.get("/preferences")
