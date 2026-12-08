@@ -16,6 +16,7 @@ from app.models import (
     SeatAppointment,
     SpecialistSeat,
     SpecialistSeatChangeProposal,
+    SpecialistSeatAppointment,
     User,
 )
 from app.routes.auth import get_current_user
@@ -23,6 +24,7 @@ from app.schemas import (
     SeatAppointmentCreate, SeatVacateRequest,
     SpecialistSeatChangeCreate, SpecialistSeatChangeDecision,
     SpecialistSeatProposalCreate, SpecialistSeatProposalDecision,
+    SpecialistSeatAppointmentCreate, SpecialistSeatAppointmentEnd,
 )
 from app.settings import settings
 
@@ -541,3 +543,203 @@ def decide_specialist_seat_change(
             "proposal_status": proposal.status, "seat_status": seat.status,
             "successor_seat_id": seat.successor_seat_id,
             "message": "Specialist-seat change decision recorded. Historical seat and report references are retained."}
+
+
+# Specialist-seat appointments are subordinate appointments only. They do not
+# create permanent Council standing, Council-wide voting rights or Chair powers.
+@router.get("/specialist-seat-appointments/mine")
+def my_specialist_appointments(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    rows = db.execute(
+        select(SpecialistSeatAppointment, SpecialistSeat)
+        .join(SpecialistSeat, SpecialistSeat.id == SpecialistSeatAppointment.specialist_seat_id)
+        .where(
+            SpecialistSeatAppointment.user_id == user.id,
+            SpecialistSeatAppointment.status == "active",
+        )
+        .order_by(SpecialistSeatAppointment.appointed_at.desc())
+    ).all()
+    return {"appointments": [{
+        "appointment_id": appointment.id,
+        "specialist_seat_id": seat.id,
+        "code": seat.code,
+        "name": seat.name,
+        "parent_seat_slug": seat.parent_seat_slug,
+        "appointed_at": appointment.appointed_at.isoformat(),
+    } for appointment, seat in rows]}
+
+
+@router.get("/specialist-seat-appointments/eligible-members")
+def eligible_specialist_appointment_members(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    chair = db.get(ChairpersonAuthority, 1)
+    rows = db.scalars(
+        select(User)
+        .where(User.status == "member", User.standing == "high_council")
+        .order_by(User.full_name.asc(), User.id.asc())
+        .limit(500)
+    ).all()
+    return {"members": [{
+        "id": member.id,
+        "full_name": member.full_name,
+        "email": member.email,
+        "has_desktop": member.has_desktop,
+        "is_chairperson": bool(chair and chair.user_id == member.id),
+    } for member in rows if not chair or member.id != chair.user_id]}
+
+
+@router.get("/specialist-seat-appointments/register")
+def specialist_appointment_register(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.execute(
+        select(SpecialistSeatAppointment, SpecialistSeat, User)
+        .join(SpecialistSeat, SpecialistSeat.id == SpecialistSeatAppointment.specialist_seat_id)
+        .join(User, User.id == SpecialistSeatAppointment.user_id)
+        .order_by(SpecialistSeatAppointment.appointed_at.desc(), SpecialistSeatAppointment.id.desc())
+        .limit(1000)
+    ).all()
+    return {"appointments": [{
+        "id": appointment.id,
+        "specialist_seat_id": seat.id,
+        "specialist_seat_name": seat.name,
+        "specialist_seat_code": seat.code,
+        "parent_seat_slug": seat.parent_seat_slug,
+        "user_id": member.id,
+        "member_name": member.full_name,
+        "member_email": member.email,
+        "status": appointment.status,
+        "appointment_reason": appointment.appointment_reason,
+        "appointed_at": appointment.appointed_at.isoformat(),
+        "appointed_by_user_id": appointment.appointed_by_user_id,
+        "ended_at": appointment.ended_at.isoformat() if appointment.ended_at else None,
+        "ended_by_user_id": appointment.ended_by_user_id,
+        "end_reason": appointment.end_reason,
+    } for appointment, seat, member in rows]}
+
+
+@router.post("/specialist-seat-appointments", status_code=status.HTTP_201_CREATED)
+def appoint_specialist_member(
+    payload: SpecialistSeatAppointmentCreate,
+    db: Session = Depends(get_db),
+    chair: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    seat = db.get(SpecialistSeat, payload.specialist_seat_id) if hasattr(payload, "specialist_seat_id") else None
+    if seat is None:
+        raise HTTPException(status_code=422, detail="A valid active specialist-seat ID is required.")
+    if seat.status != "active":
+        raise HTTPException(status_code=409, detail="Only an approved active specialist seat can be occupied.")
+
+    pending_change = db.scalar(select(SpecialistSeatChangeProposal).where(
+        SpecialistSeatChangeProposal.status == "pending",
+        (
+            (SpecialistSeatChangeProposal.specialist_seat_id == seat.id)
+            | (SpecialistSeatChangeProposal.successor_seat_id == seat.id)
+        ),
+    ))
+    if pending_change:
+        raise HTTPException(status_code=409, detail="This specialist seat is subject to a pending structural change.")
+
+    member = db.get(User, payload.user_id)
+    if member is None:
+        raise HTTPException(status_code=404, detail="Member account not found.")
+    authority = db.get(ChairpersonAuthority, 1)
+    if authority and authority.user_id == member.id:
+        raise HTTPException(status_code=409, detail="The Chairperson cannot occupy a specialist seat.")
+    if member.status != "member" or member.standing != "high_council":
+        raise HTTPException(
+            status_code=422,
+            detail="Specialist appointments are currently limited to existing approved members. Applicants and observers are not eligible.",
+        )
+
+    occupied_seat = db.scalar(select(SpecialistSeatAppointment).where(
+        SpecialistSeatAppointment.specialist_seat_id == seat.id,
+        SpecialistSeatAppointment.status == "active",
+    ))
+    if occupied_seat:
+        raise HTTPException(status_code=409, detail="This specialist seat already has an active appointee.")
+    active_member_appointment = db.scalar(select(SpecialistSeatAppointment).where(
+        SpecialistSeatAppointment.user_id == member.id,
+        SpecialistSeatAppointment.status == "active",
+    ))
+    if active_member_appointment:
+        raise HTTPException(status_code=409, detail="This member already holds an active specialist appointment.")
+
+    appointment = SpecialistSeatAppointment(
+        specialist_seat_id=seat.id,
+        user_id=member.id,
+        appointed_by_user_id=chair.id,
+        appointment_reason=payload.reason,
+        status="active",
+    )
+    db.add(appointment)
+    try:
+        db.flush()
+        db.add(OrganisationRegisterEvent(
+            event_type="specialist_seat_member_appointed",
+            entity_type="specialist_seat_appointment",
+            entity_id=str(appointment.id),
+            actor_user_id=chair.id,
+            event_payload=json.dumps({
+                "specialist_seat_id": seat.id,
+                "specialist_seat_code": seat.code,
+                "user_id": member.id,
+                "reason": payload.reason,
+                "authority_scope": "specialist_seat_only",
+            }),
+        ))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="The specialist seat or member already has an active specialist appointment. Refresh the register.",
+        ) from None
+    return {
+        "appointment_id": appointment.id,
+        "specialist_seat_id": seat.id,
+        "specialist_seat_name": seat.name,
+        "user_id": member.id,
+        "status": "active",
+        "authority_scope": "specialist_seat_only",
+        "message": "Specialist appointment recorded. It grants no permanent Council or Chair authority.",
+    }
+
+
+@router.post("/specialist-seat-appointments/{appointment_id}/vacate")
+def vacate_specialist_appointment(
+    appointment_id: int,
+    payload: SpecialistSeatAppointmentEnd,
+    db: Session = Depends(get_db),
+    chair: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    appointment = db.get(SpecialistSeatAppointment, appointment_id)
+    if appointment is None or appointment.status != "active":
+        raise HTTPException(status_code=404, detail="Active specialist-seat appointment not found.")
+    appointment.status = "vacated"
+    appointment.ended_at = datetime.now(timezone.utc)
+    appointment.ended_by_user_id = chair.id
+    appointment.end_reason = payload.reason
+    db.add(OrganisationRegisterEvent(
+        event_type="specialist_seat_member_vacated",
+        entity_type="specialist_seat_appointment",
+        entity_id=str(appointment.id),
+        actor_user_id=chair.id,
+        event_payload=json.dumps({
+            "specialist_seat_id": appointment.specialist_seat_id,
+            "user_id": appointment.user_id,
+            "reason": payload.reason,
+            "membership_status_unchanged": True,
+        }),
+    ))
+    db.commit()
+    return {
+        "appointment_id": appointment.id,
+        "status": "vacated",
+        "message": "Specialist appointment ended. Membership and any permanent Council appointment remain unchanged.",
+    }

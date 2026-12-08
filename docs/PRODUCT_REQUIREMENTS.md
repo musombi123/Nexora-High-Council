@@ -126,3 +126,12 @@ Authenticated participants may propose a specialist seat beneath one of the six 
 The Chair may approve or reject creation proposals. Rename, merge and retirement are separate change proposals and do not alter the active register until approved. Merges must target another active specialist seat under the same permanent parent. The source record is retained with status `merged` and a successor reference. Retired records remain in the register and cannot be reactivated by reusing their code.
 
 All proposals and decisions create append-only organisational register events. The six permanent Level 2 seats are application-controlled constants; specialist-seat administration cannot create, delete, rename or merge them. Existing historical report references are not rewritten when a specialist seat is merged or retired.
+
+## Specialist-seat appointments
+
+- Only the Chair may create or vacate a Level 3 specialist-seat appointment.
+- Appointment targets must be approved members (`member` with `high_council` standing); applicants and the Chairperson are ineligible. Observer and external-participant appointment rules remain undefined and are not enabled by this phase.
+- Only an active, approved specialist seat may be occupied. A pending structural change on the seat blocks new appointments.
+- At most one active appointee may occupy a specialist seat, and a member may hold at most one active specialist-seat appointment. A member may retain their existing permanent Council appointment independently.
+- Appointment and vacancy records are historical and append-only in effect; ending a specialist appointment does not alter membership or permanent-seat standing.
+- Specialist appointment grants no Council-wide voting, Chair, permanent-seat appointment, structural approval or policy authority. Detailed duties and operational permissions remain pending formal organisational approval.

@@ -210,3 +210,38 @@ class CouncilReportReviewEvent(Base):
     decision: Mapped[str] = mapped_column(String(32), nullable=False)
     note: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class SpecialistSeatAppointment(Base):
+    """Historical, narrowly scoped appointment to an approved Level 3 specialist seat."""
+
+    __tablename__ = "specialist_seat_appointments"
+    __table_args__ = (
+        Index(
+            "uq_active_specialist_appointment_seat",
+            "specialist_seat_id",
+            unique=True,
+            sqlite_where=text("status = 'active'"),
+            postgresql_where=text("status = 'active'"),
+        ),
+        Index(
+            "uq_active_specialist_appointment_user",
+            "user_id",
+            unique=True,
+            sqlite_where=text("status = 'active'"),
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    specialist_seat_id: Mapped[int] = mapped_column(
+        ForeignKey("specialist_seats.id"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    appointed_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    appointment_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    appointed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    end_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

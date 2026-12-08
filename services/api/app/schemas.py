@@ -230,3 +230,29 @@ class SpecialistSeatChangeDecision(BaseModel):
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful decision note.")
         return cleaned
+
+
+class SpecialistSeatAppointmentCreate(BaseModel):
+    specialist_seat_id: int = Field(gt=0)
+    user_id: int = Field(gt=0)
+    reason: str = Field(min_length=20, max_length=3000)
+
+    @field_validator("reason")
+    @classmethod
+    def clean_appointment_reason(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 20:
+            raise ValueError("Provide a meaningful appointment reason of at least 20 characters.")
+        return cleaned
+
+
+class SpecialistSeatAppointmentEnd(BaseModel):
+    reason: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("reason")
+    @classmethod
+    def clean_end_reason(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful vacancy reason.")
+        return cleaned
