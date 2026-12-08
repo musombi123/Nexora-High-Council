@@ -15,6 +15,7 @@ type SpecialistSeatRecord = { id: number; code: string; name: string; parent_sea
 type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };
 type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
 type EligibleSpecialistMember = { id: number; full_name: string; email: string };
+type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -178,6 +179,14 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
   const [appointmentUserId, setAppointmentUserId] = useState("");
   const [appointmentReason, setAppointmentReason] = useState("");
   const [vacancyReasons, setVacancyReasons] = useState<Record<number, string>>({});
+  const [activeMandates, setActiveMandates] = useState<SpecialistMandate[]>([]);
+  const [pendingMandates, setPendingMandates] = useState<SpecialistMandate[]>([]);
+  const [mandateSeatId, setMandateSeatId] = useState("");
+  const [mandateDraft, setMandateDraft] = useState({
+    title: "", purpose: "", responsibilities: "", expected_outputs: "",
+    reporting_requirements: "", authority_boundaries: "", working_interfaces: "", success_measures: "",
+  });
+
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [parent, setParent] = useState(seats[0]?.slug || "");
@@ -195,13 +204,16 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
     try {
       const active = await api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats");
       setActiveSeats(active.specialist_seats);
+      const activeMandateResult = await api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates");
+      setActiveMandates(activeMandateResult.mandates);
       if (isChair) {
-        const [all, proposals, changes, appointments, members] = await Promise.all([
+        const [all, proposals, changes, appointments, members, mandateQueue] = await Promise.all([
           api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/register"),
           api<{ proposals: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/proposals"),
           api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
           api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
           api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
+          api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates/pending"),
         ]);
         setRegister(all.specialist_seats); setCreationQueue(proposals.proposals); setChangeQueue(changes.proposals);
         setSpecialistAppointments(appointments.appointments); setEligibleMembers(members.members);
@@ -272,6 +284,37 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
     finally { setBusy(false); }
   }
 
+
+  async function proposeMandate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!mandateSeatId) { setNotice("Select an active specialist seat."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const result = await api<{ mandate: SpecialistMandate }>(
+        "/api/v1/governance/specialist-seats/" + mandateSeatId + "/mandates",
+        { method: "POST", body: JSON.stringify(mandateDraft) },
+      );
+      setNotice("Mandate proposal v" + result.mandate.version + " submitted for central review. No software permissions were granted.");
+      setMandateDraft({ title: "", purpose: "", responsibilities: "", expected_outputs: "", reporting_requirements: "", authority_boundaries: "", working_interfaces: "", success_measures: "" });
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Mandate proposal failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function decideMandate(item: SpecialistMandate, decision: "approve" | "reject") {
+    const note = (decisionNotes["mandate-" + item.id] || "").trim();
+    if (note.length < 10) { setNotice("Add a decision note of at least 10 characters."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/v1/governance/specialist-seat-mandates/" + item.id + "/decision", {
+        method: "POST", body: JSON.stringify({ decision, note }),
+      });
+      setNotice("Specialist mandate v" + item.version + ": " + decision + " recorded.");
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Mandate decision failed."); }
+    finally { setBusy(false); }
+  }
+
   async function appointSpecialistMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice("");
     try {
@@ -307,6 +350,41 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
     <p className="review-intro">Specialist seats sit beneath one of the six protected permanent seats. Proposals do not change the active structure until the Chair records a central decision.</p>
     <div className="specialist-active-list">
       {activeSeats.length ? activeSeats.map(item => <div className="specialist-row" key={item.id}><div><strong>{item.name}</strong><span>{item.code} · Under {parentName(item.parent_seat_slug)}</span></div><span className="review-state">ACTIVE</span></div>) : <p className="empty-inline">No active specialist seats have been approved yet.</p>}
+    </div>
+
+    <div className="specialist-form-block">
+      <h3>Approved specialist-seat mandates ({activeMandates.length})</h3>
+      <p>These are centrally approved role remits. Approval documents responsibilities and limits; it does not automatically activate application permissions.</p>
+      {activeMandates.length ? activeMandates.map(item => {
+        const seat = activeSeats.find(value => value.id === item.specialist_seat_id);
+        return <article className="specialist-proposal-card" key={item.id}>
+          <div className="review-card-head"><div><strong>{item.title}</strong><span>{seat?.name || "Specialist seat"} · Version {item.version}</span></div><span className="review-state">APPROVED</span></div>
+          <p><strong>Purpose:</strong> {item.purpose}</p>
+          <p><strong>Responsibilities:</strong> {item.responsibilities}</p>
+          <p><strong>Expected outputs:</strong> {item.expected_outputs}</p>
+          <p><strong>Reporting:</strong> {item.reporting_requirements}</p>
+          <p><strong>Authority boundaries:</strong> {item.authority_boundaries}</p>
+          <p><strong>Working interfaces:</strong> {item.working_interfaces}</p>
+          <p><strong>Success measures:</strong> {item.success_measures}</p>
+          {item.decision_note && <p><strong>Approval note:</strong> {item.decision_note}</p>}
+        </article>;
+      }) : <p className="empty-inline">No specialist-seat mandates have been approved yet.</p>}
+    </div>
+    <div className="specialist-form-block">
+      <h3>Propose or revise a specialist-seat mandate</h3>
+      <p>Define the remit in plain language. Every proposal is versioned and requires central approval. Do not use this form to grant software access or Council powers.</p>
+      <form className="report-form specialist-form" onSubmit={proposeMandate}>
+        <label>Active specialist seat<select required value={mandateSeatId} onChange={e => setMandateSeatId(e.target.value)}><option value="">Select a specialist seat</option>{activeSeats.map(item => <option key={item.id} value={item.id}>{item.name} · {parentName(item.parent_seat_slug)}</option>)}</select></label>
+        <label>Mandate title<input required minLength={5} maxLength={160} value={mandateDraft.title} onChange={e => setMandateDraft(v => ({ ...v, title: e.target.value }))} /></label>
+        <label>Purpose<textarea required minLength={20} maxLength={3000} rows={2} value={mandateDraft.purpose} onChange={e => setMandateDraft(v => ({ ...v, purpose: e.target.value }))} /></label>
+        <label>Responsibilities<textarea required minLength={20} maxLength={6000} rows={4} value={mandateDraft.responsibilities} onChange={e => setMandateDraft(v => ({ ...v, responsibilities: e.target.value }))} /></label>
+        <label>Expected outputs and deliverables<textarea required minLength={20} maxLength={6000} rows={3} value={mandateDraft.expected_outputs} onChange={e => setMandateDraft(v => ({ ...v, expected_outputs: e.target.value }))} /></label>
+        <label>Reporting requirements<textarea required minLength={10} maxLength={3000} rows={2} value={mandateDraft.reporting_requirements} onChange={e => setMandateDraft(v => ({ ...v, reporting_requirements: e.target.value }))} /></label>
+        <label>Authority boundaries<textarea required minLength={20} maxLength={4000} rows={3} value={mandateDraft.authority_boundaries} onChange={e => setMandateDraft(v => ({ ...v, authority_boundaries: e.target.value }))} /></label>
+        <label>Working interfaces<textarea required minLength={10} maxLength={3000} rows={2} value={mandateDraft.working_interfaces} onChange={e => setMandateDraft(v => ({ ...v, working_interfaces: e.target.value }))} /></label>
+        <label>Success measures<textarea required minLength={20} maxLength={4000} rows={3} value={mandateDraft.success_measures} onChange={e => setMandateDraft(v => ({ ...v, success_measures: e.target.value }))} /></label>
+        <button className="primary-action" disabled={busy || !activeSeats.length}>Submit mandate for central approval</button>
+      </form>
     </div>
     {!isChair && <div className="specialist-form-block">
       <h3>My active specialist appointments</h3>
@@ -357,6 +435,22 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
             <div className="review-actions"><button className="review-accept" disabled={busy} onClick={() => decideChange(item, "approve")}>Approve change</button><button className="review-reject" disabled={busy} onClick={() => decideChange(item, "reject")}>Reject</button></div>
           </article>;
         }) : <p className="empty-inline">No specialist-seat changes are awaiting a decision.</p>}
+      </div>
+
+      <div className="specialist-form-block chair-review-specialists">
+        <div className="section-heading"><div><div className="eyebrow">CENTRAL MANDATE REVIEW</div><h3>Specialist mandate proposals ({pendingMandates.length})</h3></div><button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div>
+        {pendingMandates.length ? pendingMandates.map(item => {
+          const seat = activeSeats.find(value => value.id === item.specialist_seat_id);
+          return <article className="specialist-proposal-card" key={item.id}>
+            <div className="review-card-head"><div><strong>{item.title}</strong><span>{seat?.name || "Specialist seat"} · Version {item.version}</span></div><span className="review-state">PROPOSED</span></div>
+            <p><strong>Purpose:</strong> {item.purpose}</p><p><strong>Responsibilities:</strong> {item.responsibilities}</p>
+            <p><strong>Expected outputs:</strong> {item.expected_outputs}</p><p><strong>Reporting:</strong> {item.reporting_requirements}</p>
+            <p><strong>Authority boundaries:</strong> {item.authority_boundaries}</p><p><strong>Working interfaces:</strong> {item.working_interfaces}</p>
+            <p><strong>Success measures:</strong> {item.success_measures}</p>
+            <label className="review-note">Central decision note<textarea rows={2} value={decisionNotes["mandate-" + item.id] || ""} onChange={e => setDecisionNotes(v => ({ ...v, ["mandate-" + item.id]: e.target.value }))} /></label>
+            <div className="review-actions"><button className="review-accept" disabled={busy} onClick={() => decideMandate(item, "approve")}>Approve mandate</button><button className="review-reject" disabled={busy} onClick={() => decideMandate(item, "reject")}>Reject</button></div>
+          </article>;
+        }) : <p className="empty-inline">No specialist mandate proposals are awaiting central review.</p>}
       </div>
       <div className="specialist-form-block chair-review-specialists">
         <div className="eyebrow">CENTRAL APPOINTMENT AUTHORITY</div><h3>Appoint an existing member to a specialist seat</h3>
