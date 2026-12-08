@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import CouncilBrief, CouncilReport, MessageOutbox, User
+from app.domain.seats import COUNCIL_SEATS
+from app.models import CouncilBrief, CouncilReport, MessageOutbox, SeatAppointment, User
 from app.routes.auth import get_current_user
 from app.schemas import CouncilBriefRequest, CouncilReportCreate
 
@@ -36,7 +37,7 @@ def submit_report(
     return {
         "id": report.id,
         "status": report.review_status,
-        "seat_attribution": "unassigned",
+        "seat_attribution": item.permanent_seat_slug,
         "message": "Report received. It is pending review and is not yet attributed to a permanent Council seat.",
     }
 
@@ -89,7 +90,7 @@ def prepare_council_brief(
     rows = [
         {
             "id": item.id,
-            "seat_name": "UNASSIGNED CONTRIBUTOR REPORTS",
+            "seat_name": next((seat.name for seat in COUNCIL_SEATS if seat.slug == item.permanent_seat_slug), "UNASSIGNED CONTRIBUTOR REPORTS"),
             "task_title": item.task_title,
             "outcome": item.outcome,
             "summary": item.summary,
