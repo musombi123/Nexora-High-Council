@@ -6,7 +6,7 @@ This document records the approved structural constraints and the proposed imple
 
 ### Current implementation increment (December 2026)
 
-The API accepts authenticated reports, lists a contributor's own submissions, and prepares a deterministic contributor-scoped Council Brief. Reports inherit a permanent seat only when the submitter has an active appointment. The first authority slice is implemented: one-time environment-secret Chair bootstrap, Chair-only appointment/vacancy of the six permanent seats, database-backed authorisation, device eligibility enforcement, and append-only organisational register events. The current implementation does not expose one contributor's reports to another contributor. Report review/verification, cross-member Council aggregation, central brief approval, specialist-seat approval workflows and complete membership progression remain future work.
+The API accepts authenticated reports and restricts contributors to their own submission history. Chair-only report review records accepted, rejected, correction-requested and verified decisions in append-only review history. Council-wide briefs include only accepted or verified reports and require a separate Chair approval before a WhatsApp click-to-send outbox item is created. Specialist-seat proposals and Chair-controlled creation, rename, merge and retirement workflows are now implemented with historical register records. Complete membership progression, assignment lifecycle and production database migrations remain future work.
 
 WhatsApp delivery is deliberately **click-to-send**, not a Meta API integration. The application creates a WhatsApp deep link containing the exact brief. A user opens WhatsApp, reviews the prefilled text and taps Send. The application cannot confirm that WhatsApp opened, that the user sent the message, or that recipients received it. The outbox therefore remains `prepared_not_sent`; it must never be reported as sent or delivered.
 
@@ -124,7 +124,9 @@ The hosting provider has not been selected. Keep database, Redis/queue, object s
 
 - The API always exposes exactly six permanent seat definitions.
 - Specialist seats cannot become active without central approval.
-- Specialist-seat retirement never deletes historical records or breaks old report references.
+- Rename, merge and retirement require separate central approval and an audit event.
+- Specialist-seat retirement or merger never deletes historical records or rewrites old report references.
+- The six permanent seat definitions remain exactly six and cannot be altered by specialist-seat administration.
 - An unauthorised user cannot submit, read or review another member's reports.
 - Only accepted or verified reports can enter a Council-wide immutable brief.
 - A brief cannot create a WhatsApp outbox item before a Chair approval decision.
