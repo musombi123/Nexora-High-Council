@@ -11,6 +11,8 @@ type Workspace = { user: User; isChair: boolean; chairEstablished: boolean; seat
 type ReviewReport = { id: number; task_title: string; outcome: string; summary: string; details: string; evidence_reference: string; review_status: string; submitted_at: string; seat_attribution: string; cycle_reference: string | null; submitter: { id: number; full_name: string; email: string } };
 type CouncilBriefPreview = { id: number; brief_reference: string; report_count: number; source_report_ids: number[]; body: string; status: string; message: string };
 type BriefApproval = { brief_reference: string; status: string; delivery_status: string; whatsapp_url: string; message: string };
+type SpecialistSeatRecord = { id: number; code: string; name: string; parent_seat_slug: string; status: string; proposal_reason?: string; decision_note?: string | null; proposed_by_user_id?: number; approved_by_user_id?: number | null; successor_seat_id?: number | null };
+type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -157,7 +159,164 @@ function ChairCommand({ workspace, reload }: { workspace: Workspace; reload: () 
       <div className="panel-title"><div><div className="eyebrow">MEMBERSHIP INTAKE</div><h2>Applicant directory</h2></div><Users size={20} /></div>
       {workspace.applicants.length ? <div className="applicant-list">{workspace.applicants.map(person => <div className="applicant-row" key={person.id}><div><strong>{person.full_name}</strong><span>{person.email}</span></div><span className={person.has_desktop ? "device-ok" : "device-missing"}><Laptop size={13} /> {person.has_desktop ? "Desktop access" : "No desktop"}</span><small>Applicant #{person.id}</small></div>)}</div> : <p className="empty-inline">No pending applicants in the directory.</p>}
     </section>
+    <SpecialistSeatGovernance isChair seats={workspace.seats} />
     <ChairReviewPanel />
+  </section>;
+}
+
+function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats: Seat[] }) {
+  const [activeSeats, setActiveSeats] = useState<SpecialistSeatRecord[]>([]);
+  const [register, setRegister] = useState<SpecialistSeatRecord[]>([]);
+  const [creationQueue, setCreationQueue] = useState<SpecialistSeatRecord[]>([]);
+  const [changeQueue, setChangeQueue] = useState<SpecialistSeatChange[]>([]);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [parent, setParent] = useState(seats[0]?.slug || "");
+  const [proposalReason, setProposalReason] = useState("");
+  const [targetId, setTargetId] = useState("");
+  const [action, setAction] = useState<"rename" | "merge" | "retire">("rename");
+  const [requestedName, setRequestedName] = useState("");
+  const [successorId, setSuccessorId] = useState("");
+  const [changeReason, setChangeReason] = useState("");
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const active = await api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats");
+      setActiveSeats(active.specialist_seats);
+      if (isChair) {
+        const [all, proposals, changes] = await Promise.all([
+          api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/register"),
+          api<{ proposals: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/proposals"),
+          api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
+        ]);
+        setRegister(all.specialist_seats); setCreationQueue(proposals.proposals); setChangeQueue(changes.proposals);
+      }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load the specialist-seat register."); }
+  }, [isChair]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function proposeSeat(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const result = await api<{ specialist_seat_id: number }>("/api/v1/governance/specialist-seats/proposals", {
+        method: "POST", body: JSON.stringify({ code, name, parent_seat_slug: parent, rationale: proposalReason }),
+      });
+      setCode(""); setName(""); setProposalReason("");
+      setNotice(`Specialist-seat proposal #${result.specialist_seat_id} recorded. It is not active until approved.`);
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Proposal could not be submitted."); }
+    finally { setBusy(false); }
+  }
+
+  async function proposeChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const result = await api<{ proposal_id: number }>(`/api/v1/governance/specialist-seats/${targetId}/changes`, {
+        method: "POST", body: JSON.stringify({
+          action, requested_name: action === "rename" ? requestedName : null,
+          successor_seat_id: action === "merge" ? Number(successorId) : null,
+          rationale: changeReason,
+        }),
+      });
+      setRequestedName(""); setSuccessorId(""); setChangeReason("");
+      setNotice(`Change proposal #${result.proposal_id} recorded. The active register remains unchanged pending approval.`);
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Change proposal could not be submitted."); }
+    finally { setBusy(false); }
+  }
+
+  async function decideCreation(item: SpecialistSeatRecord, decision: "approve" | "reject") {
+    const note = (decisionNotes[`new-${item.id}`] || "").trim();
+    if (note.length < 10) { setNotice("Add a decision note of at least 10 characters."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api(`/api/v1/governance/specialist-seats/${item.id}/decision`, {
+        method: "POST", body: JSON.stringify({ decision, note }),
+      });
+      setNotice(`Specialist seat ${item.code}: ${decision} recorded.`);
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Decision failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function decideChange(item: SpecialistSeatChange, decision: "approve" | "reject") {
+    const note = (decisionNotes[`change-${item.id}`] || "").trim();
+    if (note.length < 10) { setNotice("Add a decision note of at least 10 characters."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api(`/api/v1/governance/specialist-seat-changes/${item.id}/decision`, {
+        method: "POST", body: JSON.stringify({ decision, note }),
+      });
+      setNotice(`Specialist-seat ${item.action}: ${decision} recorded.`);
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Decision failed."); }
+    finally { setBusy(false); }
+  }
+
+  const selected = activeSeats.find(item => String(item.id) === targetId);
+  const mergeTargets = activeSeats.filter(item => selected && item.id !== selected.id && item.parent_seat_slug === selected.parent_seat_slug);
+  const parentName = (slug: string) => seats.find(item => item.slug === slug)?.name || slug;
+  return <section className="panel-card specialist-governance">
+    <div className="panel-title"><div><div className="eyebrow">LEVEL 3 · DYNAMIC ORGANISATIONAL REGISTER</div><h2>Specialist seats</h2></div><Users size={20} /></div>
+    <p className="review-intro">Specialist seats sit beneath one of the six protected permanent seats. Proposals do not change the active structure until the Chair records a central decision.</p>
+    <div className="specialist-active-list">
+      {activeSeats.length ? activeSeats.map(item => <div className="specialist-row" key={item.id}><div><strong>{item.name}</strong><span>{item.code} · Under {parentName(item.parent_seat_slug)}</span></div><span className="review-state">ACTIVE</span></div>) : <p className="empty-inline">No active specialist seats have been approved yet.</p>}
+    </div>
+    <div className="specialist-form-block">
+      <h3>Propose a specialist seat</h3>
+      <p>Use a stable code; codes are never reused, including after retirement.</p>
+      <form className="report-form specialist-form" onSubmit={proposeSeat}>
+        <label>Unique seat code<input required minLength={3} maxLength={64} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={code} onChange={e => setCode(e.target.value)} placeholder="e.g. shader-pipeline" /></label>
+        <label>Proposed name<input required minLength={3} maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
+        <label>Parent permanent seat<select required value={parent} onChange={e => setParent(e.target.value)}>{seats.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+        <label>Rationale and scope<textarea required minLength={20} maxLength={3000} rows={3} value={proposalReason} onChange={e => setProposalReason(e.target.value)} placeholder="Explain the capability gap, why a specialist seat is needed, and its intended scope." /></label>
+        <button className="primary-action" disabled={busy}>Submit specialist-seat proposal</button>
+      </form>
+    </div>
+    <div className="specialist-form-block">
+      <h3>Propose a change to an active seat</h3>
+      <form className="report-form specialist-form" onSubmit={proposeChange}>
+        <label>Specialist seat<select required value={targetId} onChange={e => { setTargetId(e.target.value); setSuccessorId(""); }}><option value="">Select active specialist seat</option>{activeSeats.map(item => <option key={item.id} value={item.id}>{item.name} · {parentName(item.parent_seat_slug)}</option>)}</select></label>
+        <label>Requested action<select value={action} onChange={e => setAction(e.target.value as "rename" | "merge" | "retire")}><option value="rename">Rename</option><option value="merge">Merge into another specialist seat</option><option value="retire">Retire</option></select></label>
+        {action === "rename" && <label>New name<input required minLength={3} maxLength={120} value={requestedName} onChange={e => setRequestedName(e.target.value)} /></label>}
+        {action === "merge" && <label>Successor seat<select required value={successorId} onChange={e => setSuccessorId(e.target.value)}><option value="">Select same-parent successor</option>{mergeTargets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        <label>Reason<textarea required minLength={20} maxLength={3000} rows={3} value={changeReason} onChange={e => setChangeReason(e.target.value)} placeholder="Explain why this organisational change is necessary." /></label>
+        <button className="primary-action" disabled={busy || !targetId || (action === "merge" && !mergeTargets.length)}>Submit change proposal</button>
+      </form>
+    </div>
+    {isChair && <>
+      <div className="specialist-form-block chair-review-specialists">
+        <div className="section-heading"><div><div className="eyebrow">CHAIR APPROVAL QUEUE</div><h3>New seat proposals ({creationQueue.length})</h3></div><button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div>
+        {creationQueue.length ? creationQueue.map(item => <article className="specialist-proposal-card" key={item.id}>
+          <div className="review-card-head"><div><strong>{item.name}</strong><span>{item.code} · Under {parentName(item.parent_seat_slug)}</span></div><span className="review-state">PROPOSED</span></div>
+          <p>{item.proposal_reason}</p>
+          <label className="review-note">Decision note<textarea rows={2} value={decisionNotes[`new-${item.id}`] || ""} onChange={e => setDecisionNotes(v => ({ ...v, [`new-${item.id}`]: e.target.value }))} /></label>
+          <div className="review-actions"><button className="review-accept" disabled={busy} onClick={() => decideCreation(item, "approve")}>Approve and activate</button><button className="review-reject" disabled={busy} onClick={() => decideCreation(item, "reject")}>Reject</button></div>
+        </article>) : <p className="empty-inline">No new seat proposals are awaiting a decision.</p>}
+      </div>
+      <div className="specialist-form-block chair-review-specialists">
+        <div className="section-heading"><div><div className="eyebrow">CENTRAL CHANGE CONTROL</div><h3>Rename, merge and retirement proposals ({changeQueue.length})</h3></div></div>
+        {changeQueue.length ? changeQueue.map(item => {
+          const seat = register.find(value => value.id === item.specialist_seat_id);
+          const successor = register.find(value => value.id === item.successor_seat_id);
+          return <article className="specialist-proposal-card" key={item.id}>
+            <div className="review-card-head"><div><strong>{seat?.name || `Specialist #${item.specialist_seat_id}`} · {item.action.toUpperCase()}</strong><span>{item.action === "rename" ? `New name: ${item.requested_name}` : item.action === "merge" ? `Merge into: ${successor?.name || `#${item.successor_seat_id}`}` : "Retire this specialist seat"}</span></div><span className="review-state">PENDING</span></div>
+            <p>{item.rationale}</p>
+            <label className="review-note">Decision note<textarea rows={2} value={decisionNotes[`change-${item.id}`] || ""} onChange={e => setDecisionNotes(v => ({ ...v, [`change-${item.id}`]: e.target.value }))} /></label>
+            <div className="review-actions"><button className="review-accept" disabled={busy} onClick={() => decideChange(item, "approve")}>Approve change</button><button className="review-reject" disabled={busy} onClick={() => decideChange(item, "reject")}>Reject</button></div>
+          </article>;
+        }) : <p className="empty-inline">No specialist-seat changes are awaiting a decision.</p>}
+      </div>
+      <div className="specialist-form-block">
+        <h3>Full organisational register</h3>
+        <div className="specialist-active-list">{register.map(item => <div className="specialist-row" key={item.id}><div><strong>{item.name}</strong><span>{item.code} · {parentName(item.parent_seat_slug)} · {item.status}{item.successor_seat_id ? ` · successor #${item.successor_seat_id}` : ""}</span></div><span className="review-state">{item.status.toUpperCase()}</span></div>)}</div>
+      </div>
+    </>}
+    {notice && <p className="report-notice" role="status">{notice}</p>}
   </section>;
 }
 
@@ -353,7 +512,7 @@ function App() {
       <div className="content"><section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>NEXORA<br />STUDIOS</span></div></section>
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
-          {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section>{!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}</>}
+          {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section><SpecialistSeatGovernance seats={workspace.seats} isChair={false} />{!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}</>}
           <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
         </> : <><AuthPanel onAuthenticated={reload} />{authError && <p className="auth-notice" role="status">{authError}</p>}<section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section></>}
         <footer>NEXORA INTERACTIVE STUDIOS <span>•</span> HIGH COUNCIL <span>•</span> INTERNAL ORGANISATIONAL PLATFORM</footer>
