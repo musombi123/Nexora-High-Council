@@ -30,7 +30,7 @@ def build_council_brief(reports: list[dict[str, Any]], period_label: str) -> str
         f"Reporting period: {period_label}",
         f"Council-reviewed reports included: {len(reports)}",
         "",
-        "STATUS KEY: Only accepted or verified reports are included. Accepted means reviewed for inclusion; verified means evidence was independently checked. Member-reported outcomes are not proof by themselves.",
+        "STATUS KEY: Only accepted or verified reports are included. Accepted means reviewed for inclusion; verified means evidence was independently checked. Member-reported outcomes are not independently verified unless the review status explicitly says verified.",
     ]
     for seat_name in sorted(grouped, key=str.casefold):
         items = grouped[seat_name]
