@@ -274,10 +274,18 @@ class SpecialistSeatMandateCreate(BaseModel):
         "success_measures",
     )
     @classmethod
-    def normalise_mandate_text(cls, value: str) -> str:
+    def normalise_mandate_text(cls, value: str, info: ValidationInfo) -> str:
         cleaned = "\n".join(
             " ".join(line.split()) for line in value.splitlines() if line.strip()
         )
+        minimums = {
+            "title": 5, "purpose": 20, "responsibilities": 20,
+            "expected_outputs": 20, "reporting_requirements": 10,
+            "authority_boundaries": 20, "working_interfaces": 10,
+            "success_measures": 20,
+        }
+        if len(cleaned) < minimums[info.field_name]:
+            raise ValueError("Provide meaningful non-whitespace content for every mandate field.")
         return cleaned
 
 
