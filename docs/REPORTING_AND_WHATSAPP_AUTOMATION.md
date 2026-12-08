@@ -196,7 +196,7 @@ Terminal or submitted assignments are excluded from deadline escalation. Notific
 
 The Chair can prepare a seven-day overdue/blocked alert digest for WhatsApp. The digest is stored as `prepared_not_sent`; the platform opens a prefilled `wa.me` composer only. A human must choose the destination, review the text and tap Send. No automatic WhatsApp dispatch, delivery receipt, email delivery or SMS delivery is implemented.
 
-This phase does not yet provide configurable notification preferences, reminder schedules beyond the upcoming-deadline window, escalation ladders beyond the Chair, retry queues for external providers, or scheduled Council Brief generation. An external scheduler must be configured after a host is selected. The endpoint must be called over HTTPS in production. Database migration planning remains a release prerequisite.
+The initial reminder implementation has since been expanded with member-level in-app preferences, a Chair-controlled global policy, reasoned policy-change history, manual Chair evaluation and durable execution records. The current supported escalation remains limited to the assigned contributor and optional Chair notification; additional escalation tiers, retry queues for external providers and scheduled Council Brief generation remain future work. See section 14 for the current operational controls and migration procedure.
 
 
 ## 14. Automation control plane, preferences and schema lifecycle
