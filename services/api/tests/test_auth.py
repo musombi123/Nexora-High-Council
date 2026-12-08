@@ -979,3 +979,161 @@ def test_specialist_mandate_rejects_non_active_seat_and_blank_fields(monkeypatch
         json=invalid,
     )
     assert bad.status_code == 422
+
+
+def _create_approved_specialist_work(monkeypatch):
+    member_id, specialist_id = _prepare_member_and_active_specialist(monkeypatch, "work-member@example.com")
+    # The setup helper leaves the Chair signed in.
+    appointment = client.post("/api/v1/governance/specialist-seat-appointments", json={
+        "specialist_seat_id": specialist_id,
+        "user_id": member_id,
+        "reason": "Appointed to the active specialist seat for its approved workstream.",
+    })
+    assert appointment.status_code == 201
+
+    mandate_proposal = client.post(
+        f"/api/v1/governance/specialist-seats/{specialist_id}/mandates",
+        json=_specialist_mandate_payload("Approved workstream mandate"),
+    )
+    assert mandate_proposal.status_code == 201
+    mandate_id = mandate_proposal.json()["mandate"]["id"]
+    approved = client.post(
+        f"/api/v1/governance/specialist-seat-mandates/{mandate_id}/decision",
+        json={"decision": "approve", "note": "The specialist workstream remit is approved."},
+    )
+    assert approved.status_code == 200
+    return member_id, specialist_id, mandate_id
+
+
+def _work_assignment_payload(member_id, specialist_id, mandate_id):
+    return {
+        "specialist_seat_id": specialist_id,
+        "mandate_id": mandate_id,
+        "assigned_to_user_id": member_id,
+        "title": "Deliver a scoped runtime tooling review",
+        "objective": "Assess the current runtime tooling workflow and identify evidence-backed improvements.",
+        "deliverable": "A written review with prioritised findings and implementation references.",
+        "acceptance_criteria": "The review addresses the agreed scope, cites reproducible evidence, and identifies risks and next steps.",
+    }
+
+
+def test_specialist_work_assignment_requires_chair_and_active_mandate(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    payload = _work_assignment_payload(member_id, specialist_id, mandate_id)
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "work-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    denied = client.post("/api/v1/work/assignments", json=payload)
+    assert denied.status_code == 403
+    assert client.get("/api/v1/work/register").status_code == 403
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    wrong_seat = dict(payload, specialist_seat_id=specialist_id + 999)
+    assert client.post("/api/v1/work/assignments", json=wrong_seat).status_code == 409
+
+    assignment = client.post("/api/v1/work/assignments", json=payload)
+    assert assignment.status_code == 201
+    item = assignment.json()["assignment"]
+    assert item["status"] == "assigned"
+    assert item["mandate_id"] == mandate_id
+    assert item["assigned_to_user_id"] == member_id
+    assert assignment.json()["message"].find("grants no authority") >= 0
+
+
+def test_specialist_work_updates_are_scoped_and_acceptance_is_separate(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    created = client.post("/api/v1/work/assignments", json=_work_assignment_payload(member_id, specialist_id, mandate_id))
+    assert created.status_code == 201
+    assignment_id = created.json()["assignment"]["id"]
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "work-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    mine = client.get("/api/v1/work/mine")
+    assert mine.status_code == 200
+    assert [row["id"] for row in mine.json()["assignments"]] == [assignment_id]
+
+    missing_evidence = client.post(f"/api/v1/work/assignments/{assignment_id}/update", json={
+        "status": "submitted",
+        "note": "The deliverable is ready for central acceptance review.",
+        "evidence_references": [],
+    })
+    assert missing_evidence.status_code == 422
+
+    blocked = client.post(f"/api/v1/work/assignments/{assignment_id}/update", json={
+        "status": "blocked",
+        "note": "Waiting for a required runtime test environment.",
+        "evidence_references": ["issue:NEXORA-42"],
+    })
+    assert blocked.status_code == 200
+    assert blocked.json()["assignment"]["status"] == "blocked"
+
+    submitted = client.post(f"/api/v1/work/assignments/{assignment_id}/update", json={
+        "status": "submitted",
+        "note": "The scoped review is complete and ready for acceptance.",
+        "evidence_references": ["report:runtime-review-v1"],
+    })
+    assert submitted.status_code == 200
+    assert submitted.json()["assignment"]["status"] == "submitted"
+
+    duplicate_update = client.post(f"/api/v1/work/assignments/{assignment_id}/update", json={
+        "status": "in_progress",
+        "note": "Trying to change a submission before central review.",
+        "evidence_references": [],
+    })
+    assert duplicate_update.status_code == 409
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    accepted = client.post(f"/api/v1/work/assignments/{assignment_id}/decision", json={
+        "decision": "accept",
+        "note": "The deliverable meets the recorded acceptance criteria.",
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()["assignment"]["status"] == "accepted"
+    assert len(client.get(f"/api/v1/work/assignments/{assignment_id}/history").json()["events"]) == 4
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "work-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    closed_update = client.post(f"/api/v1/work/assignments/{assignment_id}/update", json={
+        "status": "in_progress",
+        "note": "Attempting to reopen accepted work.",
+        "evidence_references": [],
+    })
+    assert closed_update.status_code == 409
+
+
+def test_work_assignment_cannot_be_updated_by_another_member(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    created = client.post("/api/v1/work/assignments", json=_work_assignment_payload(member_id, specialist_id, mandate_id))
+    assert created.status_code == 201
+    assignment_id = created.json()["assignment"]["id"]
+
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Unassigned Observer",
+        "email": "observer-work@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": False,
+    })
+    denied = client.post(f"/api/v1/work/assignments/{assignment_id}/update", json={
+        "status": "in_progress",
+        "note": "Attempting to update another person's assigned work.",
+        "evidence_references": [],
+    })
+    assert denied.status_code == 404
+    assert client.get(f"/api/v1/work/assignments/{assignment_id}/history").status_code == 404
