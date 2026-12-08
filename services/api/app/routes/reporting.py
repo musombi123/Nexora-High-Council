@@ -20,9 +20,16 @@ def submit_report(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
+    appointment = db.scalar(
+        select(SeatAppointment).where(
+            SeatAppointment.user_id == user.id,
+            SeatAppointment.status == "active",
+        )
+    )
+    seat_slug = appointment.seat_slug if appointment else "unassigned"
     report = CouncilReport(
         submitter_user_id=user.id,
-        permanent_seat_slug="unassigned",
+        permanent_seat_slug=seat_slug,
         cycle_reference=payload.cycle_reference,
         task_title=payload.task_title,
         outcome=payload.outcome,
@@ -37,8 +44,8 @@ def submit_report(
     return {
         "id": report.id,
         "status": report.review_status,
-        "seat_attribution": item.permanent_seat_slug,
-        "message": "Report received. It is pending review and is not yet attributed to a permanent Council seat.",
+        "seat_attribution": seat_slug,
+        "message": "Report received. It is pending review; seat attribution reflects the active appointment at submission time.",
     }
 
 
@@ -61,7 +68,7 @@ def list_my_reports(
                 "summary": item.summary,
                 "review_status": item.review_status,
                 "submitted_at": item.submitted_at.isoformat(),
-                "seat_attribution": "unassigned",
+                "seat_attribution": item.permanent_seat_slug,
             }
             for item in reports
         ]
