@@ -362,3 +362,33 @@ class SpecialistWorkAssignmentEvent(Base):
     event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     event_payload: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class GovernanceNotification(Base):
+    """Idempotent in-app notification generated from recorded governance events."""
+
+    __tablename__ = "governance_notifications"
+    __table_args__ = (UniqueConstraint("idempotency_key", name="uq_governance_notification_idempotency"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    recipient_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    assignment_id: Mapped[int | None] = mapped_column(ForeignKey("specialist_work_assignments.id"), nullable=True, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(180), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CouncilAutomationDigest(Base):
+    """Immutable Chair-prepared snapshot for manual WhatsApp hand-off."""
+
+    __tablename__ = "council_automation_digests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    digest_reference: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="prepared_not_sent")
+    created_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

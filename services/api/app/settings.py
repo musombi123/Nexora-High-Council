@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     allowed_origins: str = "http://localhost:5173"
     chair_bootstrap_token: str = ""
+    automation_job_token: str = ""
+    reminder_window_hours: int = 24
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

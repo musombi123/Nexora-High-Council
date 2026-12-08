@@ -51,3 +51,8 @@ Specialist-seat governance: proposals, Chair approval, rename/merge/retirement a
 ### Reporting cycles and accountability monitoring
 
 The Chair can open controlled reporting cycles, link assignments and member reports to an open cycle, monitor overdue and blocked work from recorded dates and statuses, and close a cycle with an auditable count snapshot. These are request-driven operational metrics, not automated performance ratings or scheduled reminders. See `docs/REPORTING_AND_WHATSAPP_AUTOMATION.md`.
+
+
+### Automated notifications and escalation
+
+The automation foundation provides an externally scheduled, token-protected job endpoint, idempotent in-app deadline reminders, overdue alerts and blocked-work escalations. Members receive their own notification inbox; overdue and blocked alerts also reach the Chair. The Chair can prepare a seven-day operational alert digest for manual WhatsApp hand-off. The job is not self-scheduling: configure an external cron/scheduler to call `POST /api/v1/automation/run` with `X-Automation-Job-Token`. No email, SMS or automatic WhatsApp sending is claimed. See section 13 of `docs/REPORTING_AND_WHATSAPP_AUTOMATION.md`.

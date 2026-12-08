@@ -179,3 +179,21 @@ The authenticated cycle register exposes cycle metadata. The Chair-only dashboar
 Cycle closure records a reasoned Chair note and preserves a snapshot of the calculated counts, close timestamp and closing authority. An append-only event history records opening and closure. A cycle cannot be closed twice. Closing a cycle does not accept work, verify reports, erase source records or silently terminate assignments.
 
 The monitor is request-driven live calculation, not a scheduled worker. It does not currently send automatic reminders or autonomously prepare WhatsApp messages. The existing WhatsApp flow remains Chair-approved, click-to-open and manually sent by a human.
+
+
+## 13. Scheduled notifications and escalation foundation
+
+The automation job endpoint is `POST /api/v1/automation/run`. It is designed to be invoked by an external scheduler or deployment cron; the application does not start an in-process scheduler. This keeps execution independent of the eventual hosting provider and avoids duplicate schedulers when multiple API workers run.
+
+Configure a long random `AUTOMATION_JOB_TOKEN` secret and send it as `X-Automation-Job-Token`. If the secret is unset, the job endpoint returns 503; invalid credentials return 403. Configure `REMINDER_WINDOW_HOURS` (default 24) to control the upcoming-deadline window.
+
+The job evaluates recorded specialist assignments and creates idempotent in-app notifications:
+- deadline approaching: assigned contributor;
+- overdue: assigned contributor and Chair;
+- blocked: assigned contributor and Chair.
+
+Terminal or submitted assignments are excluded from deadline escalation. Notifications use a unique idempotency key, so repeated scheduler invocations do not create duplicate alerts for the same assignment/event category. Members can read their own inbox and mark their own notifications as read. No member can read another member's notifications.
+
+The Chair can prepare a seven-day overdue/blocked alert digest for WhatsApp. The digest is stored as `prepared_not_sent`; the platform opens a prefilled `wa.me` composer only. A human must choose the destination, review the text and tap Send. No automatic WhatsApp dispatch, delivery receipt, email delivery or SMS delivery is implemented.
+
+This phase does not yet provide configurable notification preferences, reminder schedules beyond the upcoming-deadline window, escalation ladders beyond the Chair, retry queues for external providers, or scheduled Council Brief generation. An external scheduler must be configured after a host is selected. The endpoint must be called over HTTPS in production. Database migration planning remains a release prerequisite.

@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
 
 from fastapi.testclient import TestClient
@@ -1270,3 +1271,79 @@ def test_cycle_dates_require_timezone_and_end_after_start(monkeypatch):
         "ends_at": "2026-12-01T00:00:00+03:00",
     })
     assert invalid_order.status_code == 422
+
+
+def test_scheduled_automation_is_disabled_without_secret():
+    settings.automation_job_token = ""
+    response = client.post("/api/v1/automation/run")
+    assert response.status_code == 503
+
+
+def test_scheduled_automation_rejects_invalid_secret():
+    settings.automation_job_token = "a-long-test-only-secret"
+    response = client.post(
+        "/api/v1/automation/run",
+        headers={"X-Automation-Job-Token": "wrong-secret"},
+    )
+    assert response.status_code == 403
+    settings.automation_job_token = ""
+
+
+def test_scheduled_automation_runs_with_configured_secret():
+    settings.automation_job_token = "a-long-test-only-secret"
+    response = client.post(
+        "/api/v1/automation/run",
+        headers={"X-Automation-Job-Token": "a-long-test-only-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["created_notifications"] == {
+        "due_soon": 0, "overdue": 0, "blocked": 0
+    }
+    assert response.json()["delivery"] == "in_app_only"
+    settings.automation_job_token = ""
+
+
+def test_notification_inbox_requires_authentication():
+    response = client.get("/api/v1/automation/notifications")
+    assert response.status_code == 401
+
+
+def test_scheduler_creates_idempotent_overdue_alerts_for_member_and_chair(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    payload = _work_assignment_payload(member_id, specialist_id, mandate_id)
+    payload["due_at"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    created = client.post("/api/v1/work/assignments", json=payload)
+    assert created.status_code == 201
+
+    settings.automation_job_token = "deadline-job-test-secret"
+    first = client.post("/api/v1/automation/run", headers={
+        "X-Automation-Job-Token": "deadline-job-test-secret",
+    })
+    second = client.post("/api/v1/automation/run", headers={
+        "X-Automation-Job-Token": "deadline-job-test-secret",
+    })
+    assert first.status_code == 200
+    assert first.json()["created_notifications"]["overdue"] == 2
+    assert second.status_code == 200
+    assert second.json()["created_notifications"]["overdue"] == 0
+    settings.automation_job_token = ""
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "work-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    member_alerts = client.get("/api/v1/automation/notifications")
+    assert member_alerts.status_code == 200
+    assert len(member_alerts.json()["notifications"]) == 1
+    assert member_alerts.json()["notifications"][0]["category"] == "overdue"
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "appointment-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    chair_alerts = client.get("/api/v1/automation/notifications")
+    assert chair_alerts.status_code == 200
+    assert len(chair_alerts.json()["notifications"]) == 1
+    assert chair_alerts.json()["notifications"][0]["category"] == "overdue"
