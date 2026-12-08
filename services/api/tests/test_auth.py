@@ -1,3 +1,5 @@
+from urllib.parse import unquote
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -241,6 +243,27 @@ def test_only_chair_can_appoint_and_vacate_permanent_seats(monkeypatch):
     appointment_id = appointed.json()["appointment_id"]
     assert appointed.json()["seat_name"] == "Platform"
 
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "platform@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    report = client.post("/api/v1/reports", json={
+        "task_title": "Platform integration report",
+        "outcome": "completed",
+        "summary": "Integration endpoint validated",
+        "details": "Authenticated seat holder submitted this report.",
+        "evidence_reference": "https://example.test/platform-proof",
+    })
+    assert report.status_code == 201
+    assert report.json()["seat_attribution"] == "platform"
+    assert client.get("/api/v1/reports/mine").json()["reports"][0]["seat_attribution"] == "platform"
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
     roster = client.get("/api/v1/governance/appointments")
     assert roster.status_code == 200
     platform = next(item for item in roster.json()["permanent_seats"] if item["slug"] == "platform")
