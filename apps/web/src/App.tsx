@@ -12,7 +12,7 @@ type ReviewReport = { id: number; task_title: string; outcome: string; summary: 
 type CouncilBriefPreview = { id: number; brief_reference: string; report_count: number; source_report_ids: number[]; body: string; status: string; message: string };
 type BriefApproval = { brief_reference: string; status: string; delivery_status: string; whatsapp_url: string; message: string };
 type SpecialistSeatRecord = { id: number; code: string; name: string; parent_seat_slug: string; status: string; proposal_reason?: string; decision_note?: string | null; proposed_by_user_id?: number; approved_by_user_id?: number | null; successor_seat_id?: number | null };
-type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };
+type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };\ntype SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };\ntype EligibleSpecialistMember = { id: number; full_name: string; email: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -168,7 +168,7 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
   const [activeSeats, setActiveSeats] = useState<SpecialistSeatRecord[]>([]);
   const [register, setRegister] = useState<SpecialistSeatRecord[]>([]);
   const [creationQueue, setCreationQueue] = useState<SpecialistSeatRecord[]>([]);
-  const [changeQueue, setChangeQueue] = useState<SpecialistSeatChange[]>([]);
+  const [changeQueue, setChangeQueue] = useState<SpecialistSeatChange[]>([]);\n  const [specialistAppointments, setSpecialistAppointments] = useState<SpecialistAppointment[]>([]);\n  const [eligibleMembers, setEligibleMembers] = useState<EligibleSpecialistMember[]>([]);\n  const [mySpecialistAppointments, setMySpecialistAppointments] = useState<Array<{ appointment_id: number; name: string; code: string; parent_seat_slug: string; appointed_at: string }>>([]);\n  const [appointmentSeatId, setAppointmentSeatId] = useState(\"\");\n  const [appointmentUserId, setAppointmentUserId] = useState(\"\");\n  const [appointmentReason, setAppointmentReason] = useState(\"\");\n  const [vacancyReasons, setVacancyReasons] = useState<Record<number, string>>({});
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [parent, setParent] = useState(seats[0]?.slug || "");
@@ -187,12 +187,18 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
       const active = await api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats");
       setActiveSeats(active.specialist_seats);
       if (isChair) {
-        const [all, proposals, changes] = await Promise.all([
+        const [all, proposals, changes, appointments, members] = await Promise.all([
           api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/register"),
           api<{ proposals: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/proposals"),
           api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
+          api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
+          api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
         ]);
         setRegister(all.specialist_seats); setCreationQueue(proposals.proposals); setChangeQueue(changes.proposals);
+        setSpecialistAppointments(appointments.appointments); setEligibleMembers(members.members);
+      } else {
+        const mine = await api<{ appointments: Array<{ appointment_id: number; name: string; code: string; parent_seat_slug: string; appointed_at: string }> }>("/api/v1/governance/specialist-seat-appointments/mine");
+        setMySpecialistAppointments(mine.appointments);
       }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load the specialist-seat register."); }
   }, [isChair]);
@@ -257,6 +263,33 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
     finally { setBusy(false); }
   }
 
+  async function appointSpecialistMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const result = await api<{ appointment_id: number }>("/api/v1/governance/specialist-seat-appointments", {
+        method: "POST", body: JSON.stringify({ specialist_seat_id: Number(appointmentSeatId), user_id: Number(appointmentUserId), reason: appointmentReason }),
+      });
+      setAppointmentReason(""); setAppointmentUserId("");
+      setNotice("Specialist appointment #" + result.appointment_id + " recorded. No Council-wide authority was granted.");
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Specialist appointment failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function vacateSpecialistMember(item: SpecialistAppointment) {
+    const reason = (vacancyReasons[item.id] || "").trim();
+    if (reason.length < 10) { setNotice("Enter a vacancy reason of at least 10 characters."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/v1/governance/specialist-seat-appointments/" + item.id + "/vacate", {
+        method: "POST", body: JSON.stringify({ reason }),
+      });
+      setNotice("Specialist appointment for " + item.member_name + " has been vacated. Membership remains unchanged.");
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Vacancy could not be recorded."); }
+    finally { setBusy(false); }
+  }
+
   const selected = activeSeats.find(item => String(item.id) === targetId);
   const mergeTargets = activeSeats.filter(item => selected && item.id !== selected.id && item.parent_seat_slug === selected.parent_seat_slug);
   const parentName = (slug: string) => seats.find(item => item.slug === slug)?.name || slug;
@@ -266,6 +299,11 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
     <div className="specialist-active-list">
       {activeSeats.length ? activeSeats.map(item => <div className="specialist-row" key={item.id}><div><strong>{item.name}</strong><span>{item.code} · Under {parentName(item.parent_seat_slug)}</span></div><span className="review-state">ACTIVE</span></div>) : <p className="empty-inline">No active specialist seats have been approved yet.</p>}
     </div>
+    {!isChair && <div className="specialist-form-block">
+      <h3>My active specialist appointments</h3>
+      {mySpecialistAppointments.length ? mySpecialistAppointments.map(item => <div className="specialist-row" key={item.appointment_id}><div><strong>{item.name}</strong><span>{item.code} · Under {parentName(item.parent_seat_slug)} · Appointed {new Date(item.appointed_at).toLocaleDateString()}</span></div><span className="review-state">ACTIVE</span></div>) : <p className="empty-inline">No active specialist-seat appointment is recorded for your account.</p>}
+      <p>Specialist appointment status does not grant permanent Council standing, voting rights or Chair authority.</p>
+    </div>}
     <div className="specialist-form-block">
       <h3>Propose a specialist seat</h3>
       <p>Use a stable code; codes are never reused, including after retirement.</p>
@@ -310,6 +348,23 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
             <div className="review-actions"><button className="review-accept" disabled={busy} onClick={() => decideChange(item, "approve")}>Approve change</button><button className="review-reject" disabled={busy} onClick={() => decideChange(item, "reject")}>Reject</button></div>
           </article>;
         }) : <p className="empty-inline">No specialist-seat changes are awaiting a decision.</p>}
+      </div>
+      <div className="specialist-form-block chair-review-specialists">
+        <div className="eyebrow">CENTRAL APPOINTMENT AUTHORITY</div><h3>Appoint an existing member to a specialist seat</h3>
+        <p>Only approved members are eligible in this phase. Appointment creates no permanent-seat, voting, Chair or policy authority. Detailed office duties remain pending organisational approval.</p>
+        <form className="report-form specialist-form" onSubmit={appointSpecialistMember}>
+          <label>Active specialist seat<select required value={appointmentSeatId} onChange={e => setAppointmentSeatId(e.target.value)}><option value="">Select a specialist seat</option>{activeSeats.map(item => <option key={item.id} value={item.id}>{item.name} · {parentName(item.parent_seat_slug)}</option>)}</select></label>
+          <label>Approved member<select required value={appointmentUserId} onChange={e => setAppointmentUserId(e.target.value)}><option value="">Select an eligible member</option>{eligibleMembers.map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
+          <label>Appointment reason<textarea required minLength={20} maxLength={3000} rows={3} value={appointmentReason} onChange={e => setAppointmentReason(e.target.value)} placeholder="Record the reason for this specialist appointment." /></label>
+          <button className="primary-action" disabled={busy || !activeSeats.length || !eligibleMembers.length}>Record specialist appointment</button>
+        </form>
+        <h3>Specialist appointment register ({specialistAppointments.length})</h3>
+        {specialistAppointments.length ? specialistAppointments.map(item => <article className="specialist-proposal-card" key={item.id}>
+          <div className="review-card-head"><div><strong>{item.member_name} · {item.specialist_seat_name}</strong><span>{item.member_email} · {item.specialist_seat_code} · {item.status.toUpperCase()}</span></div><span className="review-state">{item.status.toUpperCase()}</span></div>
+          <p>{item.appointment_reason}</p>
+          {item.status === "active" && <><label className="review-note">Vacancy reason<textarea rows={2} minLength={10} value={vacancyReasons[item.id] || ""} onChange={e => setVacancyReasons(v => ({ ...v, [item.id]: e.target.value }))} placeholder="Why is this appointment ending?" /></label><div className="review-actions"><button className="review-reject" disabled={busy} onClick={() => vacateSpecialistMember(item)}>Record vacancy</button></div></>}
+          {item.status !== "active" && <p>Ended {item.ended_at ? new Date(item.ended_at).toLocaleString() : "—"} · {item.end_reason || "No reason recorded"}</p>}
+        </article>) : <p className="empty-inline">No specialist-seat appointments have been recorded.</p>}
       </div>
       <div className="specialist-form-block">
         <h3>Full organisational register</h3>
