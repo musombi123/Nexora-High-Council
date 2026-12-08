@@ -653,21 +653,28 @@ def propose_specialist_seat_mandate(
         status="proposed",
     )
     db.add(mandate)
-    db.flush()
-    db.add(OrganisationRegisterEvent(
-        event_type="specialist_seat_mandate_proposed",
-        entity_type="specialist_seat_mandate",
-        entity_id=str(mandate.id),
-        actor_user_id=proposer.id,
-        event_payload=json.dumps({
-            "specialist_seat_id": seat.id,
-            "version": mandate.version,
-            "title": mandate.title,
-            "status": "proposed",
-            "permissions_granted": False,
-        }),
-    ))
-    db.commit()
+    try:
+        db.flush()
+        db.add(OrganisationRegisterEvent(
+            event_type="specialist_seat_mandate_proposed",
+            entity_type="specialist_seat_mandate",
+            entity_id=str(mandate.id),
+            actor_user_id=proposer.id,
+            event_payload=json.dumps({
+                "specialist_seat_id": seat.id,
+                "version": mandate.version,
+                "title": mandate.title,
+                "status": "proposed",
+                "permissions_granted": False,
+            }),
+        ))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A mandate proposal or version change was recorded concurrently. Refresh the register.",
+        ) from None
     return {"mandate": _mandate_payload(mandate), "message": "Mandate proposal recorded for central review. No new permissions were granted."}
 
 
@@ -696,7 +703,7 @@ def decide_specialist_seat_mandate(
     mandate.decision_note = payload.note
     mandate.decided_at = datetime.now(timezone.utc)
     db.add(OrganisationRegisterEvent(
-        event_type="specialist_seat_mandate_" + payload.decision + "d",
+        event_type=("specialist_seat_mandate_approved" if payload.decision == "approve" else "specialist_seat_mandate_rejected"),
         entity_type="specialist_seat_mandate",
         entity_id=str(mandate.id),
         actor_user_id=chair.id,
