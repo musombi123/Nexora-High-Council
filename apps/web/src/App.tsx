@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
-  Activity, ArrowUpRight, CheckCircle2, ClipboardCheck, Crown, FileCheck2, FileText, Laptop,
+  Activity, ArrowUpRight, CheckCircle2, ClipboardCheck, ClipboardList, Crown, FileCheck2, FileText, Laptop,
   LogIn, LogOut, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
 } from "lucide-react";
 
@@ -15,7 +15,7 @@ type SpecialistSeatRecord = { id: number; code: string; name: string; parent_sea
 type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };
 type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
 type EligibleSpecialistMember = { id: number; full_name: string; email: string };
-type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };
+type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };\ntype WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };\ntype WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -478,6 +478,138 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
   </section>;
 }
 
+
+
+function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
+  const [assignments, setAssignments] = useState<WorkAssignment[]>([]);
+  const [seats, setSeats] = useState<WorkSeat[]>([]);
+  const [mandates, setMandates] = useState<SpecialistMandate[]>([]);
+  const [members, setMembers] = useState<EligibleSpecialistMember[]>([]);
+  const [seatId, setSeatId] = useState("");
+  const [mandateId, setMandateId] = useState("");
+  const [memberId, setMemberId] = useState("");
+  const [draft, setDraft] = useState({ title: "", objective: "", deliverable: "", acceptance_criteria: "", due_at: "" });
+  const [updates, setUpdates] = useState<Record<number, { status: string; note: string; evidence: string }>>({});
+  const [decisions, setDecisions] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      if (isChair) {
+        const [work, seatResult, mandateResult, memberResult] = await Promise.all([
+          api<{ assignments: WorkAssignment[] }>("/api/v1/work/register"),
+          api<{ specialist_seats: WorkSeat[] }>("/api/v1/governance/specialist-seats"),
+          api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates"),
+          api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
+        ]);
+        setAssignments(work.assignments); setSeats(seatResult.specialist_seats);
+        setMandates(mandateResult.mandates); setMembers(memberResult.members);
+      } else {
+        const work = await api<{ assignments: WorkAssignment[] }>("/api/v1/work/mine");
+        setAssignments(work.assignments);
+      }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load work assignments."); }
+  }, [isChair]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function assign(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const result = await api<{ assignment: WorkAssignment }>("/api/v1/work/assignments", {
+        method: "POST",
+        body: JSON.stringify({
+          specialist_seat_id: Number(seatId), mandate_id: Number(mandateId),
+          assigned_to_user_id: Number(memberId), ...draft,
+          due_at: draft.due_at ? new Date(draft.due_at).toISOString() : null,
+        }),
+      });
+      setNotice("Assignment #" + result.assignment.id + " recorded against its approved mandate.");
+      setDraft({ title: "", objective: "", deliverable: "", acceptance_criteria: "", due_at: "" });
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Assignment failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function updateWork(item: WorkAssignment) {
+    const value = updates[item.id] || { status: "in_progress", note: "", evidence: "" };
+    if (value.note.trim().length < 10) { setNotice("Add a meaningful progress or submission note."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/v1/work/assignments/" + item.id + "/update", {
+        method: "POST",
+        body: JSON.stringify({
+          status: value.status, note: value.note,
+          evidence_references: value.evidence.split("\\n").map(line => line.trim()).filter(Boolean),
+        }),
+      });
+      setNotice("Work update recorded. Submission remains subject to separate Chair acceptance.");
+      setUpdates(current => ({ ...current, [item.id]: { ...value, note: "", evidence: "" } }));
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Work update failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function decide(item: WorkAssignment, decision: "accept" | "request_changes" | "cancel") {
+    const note = (decisions[item.id] || "").trim();
+    if (note.length < 10) { setNotice("A decision note of at least 10 characters is required."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/v1/work/assignments/" + item.id + "/decision", {
+        method: "POST", body: JSON.stringify({ decision, note }),
+      });
+      setNotice("Central work decision recorded: " + decision.replaceAll("_", " ") + ".");
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Work decision failed."); }
+    finally { setBusy(false); }
+  }
+
+  const availableMandates = mandates.filter(item => item.status === "active" && (!seatId || item.specialist_seat_id === Number(seatId)));
+  return <section className="panel-card specialist-governance">
+    <div className="panel-title"><div><div className="eyebrow">OPERATIONAL DELIVERY</div><h2>Specialist work allocation</h2></div><ClipboardList size={20} /></div>
+    <p className="review-intro">Every assignment is tied to an approved mandate version and an active specialist appointment. Work updates are auditable; submission is not acceptance.</p>
+    {isChair && <div className="specialist-form-block">
+      <h3>Issue a scoped work assignment</h3>
+      <form className="report-form specialist-form" onSubmit={assign}>
+        <label>Specialist seat<select required value={seatId} onChange={e => { setSeatId(e.target.value); setMandateId(""); }}><option value="">Select active seat</option>{seats.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}</select></label>
+        <label>Approved mandate version<select required value={mandateId} onChange={e => setMandateId(e.target.value)}><option value="">Select active mandate</option>{availableMandates.map(item => <option key={item.id} value={item.id}>{item.title} · v{item.version}</option>)}</select></label>
+        <label>Active specialist appointee<select required value={memberId} onChange={e => setMemberId(e.target.value)}><option value="">Select eligible member</option>{members.map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
+        <label>Assignment title<input required minLength={5} maxLength={180} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
+        <label>Objective<textarea required minLength={20} value={draft.objective} onChange={e => setDraft(v => ({ ...v, objective: e.target.value }))} /></label>
+        <label>Required deliverable<textarea required minLength={10} value={draft.deliverable} onChange={e => setDraft(v => ({ ...v, deliverable: e.target.value }))} /></label>
+        <label>Acceptance criteria<textarea required minLength={20} value={draft.acceptance_criteria} onChange={e => setDraft(v => ({ ...v, acceptance_criteria: e.target.value }))} /></label>
+        <label>Due date (optional)<input type="datetime-local" value={draft.due_at} onChange={e => setDraft(v => ({ ...v, due_at: e.target.value }))} /></label>
+        <button className="primary-action" disabled={busy || !availableMandates.length || !members.length}>Create assignment</button>
+      </form>
+    </div>}
+    <div className="specialist-form-block">
+      <div className="review-toolbar"><h3>{isChair ? "Work assignment register" : "My assigned work"} ({assignments.length})</h3><button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div>
+      {assignments.length ? assignments.map(item => <article className="specialist-proposal-card" key={item.id}>
+        <div className="review-card-head"><div><strong>#{item.id} · {item.title}</strong><span>Seat #{item.specialist_seat_id} · Mandate #{item.mandate_id}{item.due_at ? " · Due " + new Date(item.due_at).toLocaleString() : ""}</span></div><span className="review-state">{item.status.toUpperCase().replaceAll("_", " ")}</span></div>
+        <p><strong>Objective:</strong> {item.objective}</p><p><strong>Deliverable:</strong> {item.deliverable}</p><p><strong>Acceptance criteria:</strong> {item.acceptance_criteria}</p>
+        {item.progress_note && <p><strong>Latest update:</strong> {item.progress_note}</p>}
+        {item.evidence_references.length > 0 && <p><strong>Evidence references:</strong> {item.evidence_references.join(" · ")}</p>}
+        {item.decision_note && <p><strong>Central decision:</strong> {item.decision_note}</p>}
+        {!isChair && !["accepted", "cancelled", "submitted"].includes(item.status) && <div className="report-form specialist-form">
+          <label>Update status<select value={(updates[item.id]?.status || "in_progress")} onChange={e => setUpdates(v => ({ ...v, [item.id]: { status: e.target.value, note: v[item.id]?.note || "", evidence: v[item.id]?.evidence || "" } }))}><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="submitted">Submit for acceptance</option></select></label>
+          <label>Progress / submission note<textarea rows={2} value={updates[item.id]?.note || ""} onChange={e => setUpdates(v => ({ ...v, [item.id]: { status: v[item.id]?.status || "in_progress", note: e.target.value, evidence: v[item.id]?.evidence || "" } }))} /></label>
+          <label>Evidence references (one per line)<textarea rows={2} value={updates[item.id]?.evidence || ""} onChange={e => setUpdates(v => ({ ...v, [item.id]: { status: v[item.id]?.status || "in_progress", note: v[item.id]?.note || "", evidence: e.target.value } }))} /></label>
+          <button className="primary-action" disabled={busy} onClick={() => updateWork(item)}>Save work update</button>
+        </div>}
+        {isChair && !["accepted", "cancelled"].includes(item.status) && <div className="report-form specialist-form">
+          <label>Central decision note<textarea rows={2} value={decisions[item.id] || ""} onChange={e => setDecisions(v => ({ ...v, [item.id]: e.target.value }))} /></label>
+          <div className="review-actions">
+            {item.status === "submitted" && <><button className="review-accept" disabled={busy} onClick={() => decide(item, "accept")}>Accept deliverable</button><button className="review-correction" disabled={busy} onClick={() => decide(item, "request_changes")}>Request changes</button></>}
+            <button className="review-reject" disabled={busy} onClick={() => decide(item, "cancel")}>Cancel assignment</button>
+          </div>
+        </div>}
+      </article>) : <p className="empty-inline">{isChair ? "No work assignments have been issued." : "No specialist work has been assigned to your account."}</p>}
+    </div>
+    {notice && <p className="report-notice" role="status">{notice}</p>}
+  </section>;
+}
+
 function ChairReviewPanel() {
   const [reports, setReports] = useState<ReviewReport[]>([]);
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -671,6 +803,7 @@ function App() {
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
           {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section><SpecialistSeatGovernance seats={workspace.seats} isChair={false} />{!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}</>}
+          <WorkAllocationPanel isChair={workspace.isChair} />
           <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
         </> : <><AuthPanel onAuthenticated={reload} />{authError && <p className="auth-notice" role="status">{authError}</p>}<section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section></>}
         <footer>NEXORA INTERACTIVE STUDIOS <span>•</span> HIGH COUNCIL <span>•</span> INTERNAL ORGANISATIONAL PLATFORM</footer>
