@@ -100,7 +100,7 @@ def test_report_requires_authentication():
     assert response.status_code == 401
 
 
-def test_report_submission_and_whatsapp_brief_preparation():
+def test_contributor_cannot_prepare_council_wide_brief():
     client.post("/api/v1/auth/signup", json={
         "full_name": "Contributor Test",
         "email": "contributor@example.com",
@@ -116,20 +116,11 @@ def test_report_submission_and_whatsapp_brief_preparation():
         "evidence_reference": "https://example.test/evidence/1",
     })
     assert submitted.status_code == 201
-    assert submitted.json()["seat_attribution"] == "unassigned"
     assert submitted.json()["status"] == "pending"
-
     prepared = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1, December 2026",
     })
-    assert prepared.status_code == 200
-    body = prepared.json()
-    assert body["report_count"] == 1
-    assert body["delivery_status"] == "not_sent_user_must_review_and_tap_send"
-    assert body["status"] == "awaiting_human_review"
-    assert body["whatsapp_url"].startswith("https://wa.me/?text=")
-    assert "UNASSIGNED CONTRIBUTOR REPORTS" in unquote(body["whatsapp_url"])
-    assert "Nothing has been sent" in body["message"]
+    assert prepared.status_code == 403
 
 
 def test_brief_cannot_be_prepared_without_reports():
@@ -142,7 +133,7 @@ def test_brief_cannot_be_prepared_without_reports():
     response = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1",
     })
-    assert response.status_code == 409
+    assert response.status_code == 403
 
 
 def test_contributor_cannot_prepare_another_users_reports():
@@ -171,7 +162,7 @@ def test_contributor_cannot_prepare_another_users_reports():
     response = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1",
     })
-    assert response.status_code == 409
+    assert response.status_code == 403
 
 
 def test_chair_bootstrap_is_one_time_and_requires_environment_secret(monkeypatch):
@@ -369,3 +360,111 @@ def test_chair_can_list_only_applicant_directory_fields(monkeypatch):
         "id", "full_name", "email", "has_desktop", "status", "created_at"
     } for item in applicants)
     assert all(item["status"] == "applicant" for item in applicants)
+
+
+def _create_chair(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "review-phase-secret")
+    signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Review Chair",
+        "email": "review-chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert signup.status_code == 201
+    bootstrapped = client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "review-phase-secret"},
+    )
+    assert bootstrapped.status_code == 201
+
+
+def test_only_chair_can_review_reports_and_decisions_are_audited(monkeypatch):
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Contributor One",
+        "email": "contributor-review@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    report = client.post("/api/v1/reports", json={
+        "cycle_reference": "CYCLE-REV-01",
+        "task_title": "Complete gameplay integration",
+        "outcome": "completed",
+        "summary": "Integration completed and locally checked",
+        "details": "The contributor reports the integration is complete.",
+        "evidence_reference": "private://proof/gameplay-01",
+    })
+    report_id = report.json()["id"]
+    denied = client.get("/api/v1/reports/review-queue")
+    assert denied.status_code == 403
+    client.post("/api/v1/auth/logout")
+
+    _create_chair(monkeypatch)
+    queue = client.get("/api/v1/reports/review-queue")
+    assert queue.status_code == 200
+    assert queue.json()["reports"][0]["id"] == report_id
+    assert queue.json()["reports"][0]["submitter"]["email"] == "contributor-review@example.com"
+
+    reviewed = client.post(f"/api/v1/reports/{report_id}/review", json={
+        "decision": "accepted",
+        "note": "Reviewed the submitted details and accepted for Council reporting.",
+    })
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "accepted"
+    repeat = client.post(f"/api/v1/reports/{report_id}/review", json={
+        "decision": "rejected",
+        "note": "Attempt to alter an already accepted report.",
+    })
+    assert repeat.status_code == 409
+
+
+def test_council_brief_requires_review_and_separate_chair_approval(monkeypatch):
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Contributor Two",
+        "email": "contributor-two@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    report = client.post("/api/v1/reports", json={
+        "cycle_reference": "CYCLE-REV-02",
+        "task_title": "Research procedural generation",
+        "outcome": "completed",
+        "summary": "Research notes compiled",
+        "details": "The research contributor prepared a reproducible note.",
+        "evidence_reference": "private://proof/research-02",
+    }).json()
+    client.post("/api/v1/auth/logout")
+    _create_chair(monkeypatch)
+
+    unreviewed = client.post("/api/v1/council/briefs/prepare", json={
+        "period_label": "Cycle 02",
+        "cycle_reference": "CYCLE-REV-02",
+    })
+    assert unreviewed.status_code == 409
+
+    reviewed = client.post(f"/api/v1/reports/{report['id']}/review", json={
+        "decision": "verified",
+        "note": "Evidence reference was checked and the reported outcome verified.",
+    })
+    assert reviewed.status_code == 200
+
+    prepared = client.post("/api/v1/council/briefs/prepare", json={
+        "period_label": "Cycle 02",
+        "cycle_reference": "CYCLE-REV-02",
+    })
+    assert prepared.status_code == 201
+    brief = prepared.json()
+    assert brief["report_count"] == 1
+    assert brief["status"] == "awaiting_approval"
+    assert "verified" in brief["body"]
+    assert client.get("/api/v1/council/briefs").json()["briefs"][0]["id"] == brief["id"]
+
+    approved = client.post(f"/api/v1/council/briefs/{brief['id']}/approve")
+    assert approved.status_code == 200
+    result = approved.json()
+    assert result["status"] == "approved_for_manual_distribution"
+    assert result["delivery_status"] == "prepared_not_sent"
+    assert result["whatsapp_url"].startswith("https://wa.me/?text=")
+    assert "Nothing has been sent" in result["message"]
+
+    repeated = client.post(f"/api/v1/council/briefs/{brief['id']}/approve")
+    assert repeated.status_code == 409
