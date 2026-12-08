@@ -657,6 +657,19 @@ def appoint_specialist_member(
             detail="Specialist appointments are currently limited to existing approved members. Applicants and observers are not eligible.",
         )
 
+    occupied_seat = db.scalar(select(SpecialistSeatAppointment).where(
+        SpecialistSeatAppointment.specialist_seat_id == seat.id,
+        SpecialistSeatAppointment.status == "active",
+    ))
+    if occupied_seat:
+        raise HTTPException(status_code=409, detail="This specialist seat already has an active appointee.")
+    active_member_appointment = db.scalar(select(SpecialistSeatAppointment).where(
+        SpecialistSeatAppointment.user_id == member.id,
+        SpecialistSeatAppointment.status == "active",
+    ))
+    if active_member_appointment:
+        raise HTTPException(status_code=409, detail="This member already holds an active specialist appointment.")
+
     appointment = SpecialistSeatAppointment(
         specialist_seat_id=seat.id,
         user_id=member.id,
@@ -665,21 +678,21 @@ def appoint_specialist_member(
         status="active",
     )
     db.add(appointment)
-    db.flush()
-    db.add(OrganisationRegisterEvent(
-        event_type="specialist_seat_member_appointed",
-        entity_type="specialist_seat_appointment",
-        entity_id=str(appointment.id),
-        actor_user_id=chair.id,
-        event_payload=json.dumps({
-            "specialist_seat_id": seat.id,
-            "specialist_seat_code": seat.code,
-            "user_id": member.id,
-            "reason": payload.reason,
-            "authority_scope": "specialist_seat_only",
-        }),
-    ))
     try:
+        db.flush()
+        db.add(OrganisationRegisterEvent(
+            event_type="specialist_seat_member_appointed",
+            entity_type="specialist_seat_appointment",
+            entity_id=str(appointment.id),
+            actor_user_id=chair.id,
+            event_payload=json.dumps({
+                "specialist_seat_id": seat.id,
+                "specialist_seat_code": seat.code,
+                "user_id": member.id,
+                "reason": payload.reason,
+                "authority_scope": "specialist_seat_only",
+            }),
+        ))
         db.commit()
     except IntegrityError:
         db.rollback()
