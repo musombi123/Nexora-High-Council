@@ -135,12 +135,20 @@ class SpecialistSeatProposalCreate(BaseModel):
             raise ValueError("Use a stable lowercase code with letters, numbers and hyphens.")
         return cleaned
 
-    @field_validator("name", "rationale")
+    @field_validator("name")
     @classmethod
-    def clean_required_text(cls, value: str) -> str:
+    def clean_name(cls, value: str) -> str:
         cleaned = " ".join(value.split())
-        if len(cleaned) < (20 if len(value) > 100 else 3):
-            raise ValueError("Provide meaningful proposal details.")
+        if len(cleaned) < 3:
+            raise ValueError("A specialist-seat name must contain at least three characters.")
+        return cleaned
+
+    @field_validator("rationale")
+    @classmethod
+    def clean_rationale(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 20:
+            raise ValueError("Explain the capability gap and intended scope in at least 20 characters.")
         return cleaned
 
     @field_validator("parent_seat_slug")
@@ -184,12 +192,23 @@ class SpecialistSeatChangeCreate(BaseModel):
             raise ValueError("Action must be rename, merge or retire.")
         return cleaned
 
-    @field_validator("requested_name", "rationale")
+    @field_validator("requested_name")
     @classmethod
-    def clean_optional_text(cls, value: str | None) -> str | None:
+    def clean_requested_name(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        return " ".join(value.split())
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 3:
+            raise ValueError("A new specialist-seat name must contain at least three characters.")
+        return cleaned
+
+    @field_validator("rationale")
+    @classmethod
+    def clean_change_rationale(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 20:
+            raise ValueError("Provide a meaningful change rationale of at least 20 characters.")
+        return cleaned
 
 
 class SpecialistSeatChangeDecision(BaseModel):
