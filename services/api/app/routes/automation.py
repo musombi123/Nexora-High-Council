@@ -34,7 +34,7 @@ def _notify_once(
     title: str,
     body: str,
 ) -> bool:
-    key = f"work:{assignment.id}:{category}:v1"
+    key = f"work:{assignment.id}:{category}:user:{recipient_id}:v1"
     if db.scalar(select(GovernanceNotification.id).where(
         GovernanceNotification.idempotency_key == key
     )) is not None:
