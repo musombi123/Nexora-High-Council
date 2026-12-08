@@ -800,18 +800,77 @@ function ChairReviewPanel() {
 }
 
 type GovernanceNotification = { id: number; category: string; title: string; body: string; assignment_id: number | null; created_at: string; read_at: string | null };
+type NotificationPreference = { category: string; in_app_enabled: boolean };
+type AutomationPolicy = { enabled: boolean; reminder_window_hours: number; notify_chair_on_overdue: boolean; notify_chair_on_blocked: boolean; decision_note: string; updated_at: string };
+type AutomationRun = { id: number; run_reference: string; trigger: string; status: string; started_at: string; completed_at: string | null; summary: Record<string, number>; error_message: string | null };
 
 function NotificationsPanel({ isChair }: { isChair: boolean }) {
   const [items, setItems] = useState<GovernanceNotification[]>([]);
+  const [preferences, setPreferences] = useState<NotificationPreference[]>([]);
+  const [policy, setPolicy] = useState<AutomationPolicy | null>(null);
+  const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [notice, setNotice] = useState("");
   const [digest, setDigest] = useState<{ digest_reference: string; whatsapp_url: string; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
   const load = useCallback(async () => {
     try {
-      const result = await api<{ notifications: GovernanceNotification[] }>("/api/v1/automation/notifications");
-      setItems(result.notifications);
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Notifications could not be loaded."); }
-  }, []);
+      const [notifications, preferenceData] = await Promise.all([
+        api<{ notifications: GovernanceNotification[] }>("/api/v1/automation/notifications"),
+        api<{ preferences: NotificationPreference[] }>("/api/v1/automation/preferences"),
+      ]);
+      setItems(notifications.notifications);
+      setPreferences(preferenceData.preferences);
+      if (isChair) {
+        const [policyData, runData] = await Promise.all([
+          api<AutomationPolicy>("/api/v1/automation/policy"),
+          api<{ runs: AutomationRun[] }>("/api/v1/automation/runs"),
+        ]);
+        setPolicy(policyData);
+        setRuns(runData.runs);
+      }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Automation data could not be loaded."); }
+  }, [isChair]);
+
   useEffect(() => { load(); }, [load]);
+
+  async function updatePreference(category: string, enabled: boolean) {
+    setPreferences(current => current.map(item => item.category === category ? { ...item, in_app_enabled: enabled } : item));
+    try {
+      await api("/api/v1/automation/preferences", {
+        method: "PUT", body: JSON.stringify({ category, in_app_enabled: enabled }),
+      });
+      setNotice("Notification preference saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Preference could not be saved.");
+      await load();
+    }
+  }
+
+  async function savePolicy(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!policy) return;
+    setBusy(true); setNotice("");
+    try {
+      const saved = await api<AutomationPolicy>("/api/v1/automation/policy", {
+        method: "PUT", body: JSON.stringify(policy),
+      });
+      setPolicy(saved);
+      setNotice("Central automation policy saved.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Policy could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  async function runNow() {
+    setBusy(true); setNotice("");
+    try {
+      const result = await api<{ run_reference: string; created_notifications: Record<string, number> }>("/api/v1/automation/run-now", { method: "POST" });
+      setNotice("Run " + result.run_reference + " completed. " + Object.entries(result.created_notifications).map(([key, value]) => key + ": " + value).join(" · "));
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Automation run failed."); }
+    finally { setBusy(false); }
+  }
+
   async function prepareDigest() {
     setNotice("");
     try {
@@ -820,22 +879,42 @@ function NotificationsPanel({ isChair }: { isChair: boolean }) {
       setNotice(result.message);
     } catch (error) { setNotice(error instanceof Error ? error.message : "WhatsApp digest could not be prepared."); }
   }
+
   async function markRead(id: number) {
     try {
       await api("/api/v1/automation/notifications/" + id + "/read", { method: "POST" });
       setItems(current => current.map(item => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
     } catch (error) { setNotice(error instanceof Error ? error.message : "Notification could not be updated."); }
   }
+
   const unread = items.filter(item => !item.read_at).length;
   return <section className="panel-card">
     <div className="panel-title"><div><div className="eyebrow">AUTOMATED ACCOUNTABILITY</div><h2>Notifications {unread ? "(" + unread + " unread)" : ""}</h2></div><div className="review-actions">{isChair && <button className="quiet-button" onClick={prepareDigest}>Prepare WhatsApp digest</button>}<button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div></div>
-    <p className="review-intro">Deadline reminders and operational escalations are generated from recorded work status. Alerts are not findings of misconduct.</p>
+    <p className="review-intro">Alerts are generated from recorded assignment status and dates. They are not performance scores or findings of misconduct.</p>
+    <div className="my-reports"><div className="eyebrow">YOUR NOTIFICATION PREFERENCES</div><h3>In-app alerts</h3>
+      {preferences.map(item => <label className="check-label" key={item.category}><input type="checkbox" checked={item.in_app_enabled} onChange={e => updatePreference(item.category, e.target.checked)} /> Receive {item.category.replaceAll("_", " ")} notifications</label>)}
+      <p className="review-intro">Only in-app notification preferences are available. Email, SMS and automated WhatsApp delivery are not configured.</p>
+    </div>
     {items.length ? items.map(item => <article className="specialist-proposal-card" key={item.id}>
       <div className="review-card-head"><div><strong>{item.title}</strong><span>{item.category.replaceAll("_", " ")} · {new Date(item.created_at).toLocaleString()}</span></div><span className="review-state">{item.read_at ? "READ" : "NEW"}</span></div>
       <p>{item.body}</p>
       {item.assignment_id && <span className="eyebrow">ASSIGNMENT #{item.assignment_id}</span>}
       {!item.read_at && <div className="review-actions"><button className="quiet-button" onClick={() => markRead(item.id)}>Mark as read</button></div>}
-    </article>) : <p className="empty-inline">No notifications yet. Alerts appear when the scheduled automation job evaluates deadlines and blockers.</p>}
+    </article>) : <p className="empty-inline">No notifications yet. Scheduled evaluation or a Chair-initiated run will create alerts when conditions are met.</p>}
+    {isChair && policy && <div className="my-reports">
+      <div className="eyebrow">CENTRAL AUTOMATION POLICY</div><h3>Escalation controls</h3>
+      <form className="report-form" onSubmit={savePolicy}>
+        <label className="check-label"><input type="checkbox" checked={policy.enabled} onChange={e => setPolicy(current => current ? { ...current, enabled: e.target.checked } : current)} /> Enable deadline and blocker evaluation</label>
+        <label>Upcoming deadline window (hours)<input type="number" min={1} max={720} required value={policy.reminder_window_hours} onChange={e => setPolicy(current => current ? { ...current, reminder_window_hours: Number(e.target.value) } : current)} /></label>
+        <label className="check-label"><input type="checkbox" checked={policy.notify_chair_on_overdue} onChange={e => setPolicy(current => current ? { ...current, notify_chair_on_overdue: e.target.checked } : current)} /> Notify Chair about overdue assignments</label>
+        <label className="check-label"><input type="checkbox" checked={policy.notify_chair_on_blocked} onChange={e => setPolicy(current => current ? { ...current, notify_chair_on_blocked: e.target.checked } : current)} /> Notify Chair about blocked assignments</label>
+        <label>Reason for this policy change<textarea required minLength={10} maxLength={1000} rows={2} value={policy.decision_note} onChange={e => setPolicy(current => current ? { ...current, decision_note: e.target.value } : current)} placeholder="Record why this central escalation policy is changing." /></label>
+        <div className="review-actions"><button className="primary-action" disabled={busy}>Save central policy</button><button type="button" className="quiet-button" disabled={busy} onClick={runNow}><RefreshCw size={14} /> Run evaluation now</button></div>
+      </form>
+      <p className="review-intro">The external scheduler uses the same policy. Manual runs are recorded separately and do not replace the scheduled service.</p>
+      <div className="eyebrow">AUTOMATION EXECUTION HISTORY</div>
+      {runs.length ? runs.map(run => <div className="my-report-row" key={run.id}><div><strong>{run.run_reference} · {run.trigger.replaceAll("_", " ")}</strong><span>{new Date(run.started_at).toLocaleString()} · {Object.entries(run.summary).map(([key, value]) => key + " " + value).join(" / ")}</span></div><span className={run.status === "succeeded" ? "report-status status-verified" : "report-status status-pending"}>{run.status}</span></div>) : <p className="empty-inline">No automation runs recorded yet.</p>}
+    </div>}
     {digest && <div className="approved-handoff"><strong>{digest.digest_reference} · Prepared, not sent</strong><span>{digest.message}</span><a className="whatsapp-action" href={digest.whatsapp_url} target="_blank" rel="noreferrer">Open WhatsApp composer <ArrowUpRight size={15} /></a></div>}
     {notice && <p className="report-notice" role="status">{notice}</p>}
   </section>;

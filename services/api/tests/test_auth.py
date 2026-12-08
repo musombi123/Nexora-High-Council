@@ -1347,3 +1347,117 @@ def test_scheduler_creates_idempotent_overdue_alerts_for_member_and_chair(monkey
     assert chair_alerts.status_code == 200
     assert len(chair_alerts.json()["notifications"]) == 1
     assert chair_alerts.json()["notifications"][0]["category"] == "overdue"
+
+
+def test_member_can_disable_and_restore_own_notification_category():
+    signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Preference Member",
+        "email": "preference-member@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": False,
+    })
+    assert signup.status_code == 201
+    initial = client.get("/api/v1/automation/preferences")
+    assert initial.status_code == 200
+    assert initial.json()["preferences"][0]["in_app_enabled"] is True
+    disabled = client.put("/api/v1/automation/preferences", json={
+        "category": "due_soon", "in_app_enabled": False,
+    })
+    assert disabled.status_code == 200
+    assert disabled.json()["in_app_enabled"] is False
+    restored = client.put("/api/v1/automation/preferences", json={
+        "category": "due_soon", "in_app_enabled": True,
+    })
+    assert restored.status_code == 200
+    invalid = client.put("/api/v1/automation/preferences", json={
+        "category": "email", "in_app_enabled": True,
+    })
+    assert invalid.status_code == 422
+
+
+def test_chair_can_configure_automation_policy_and_view_run_history(monkeypatch):
+    _create_chair(monkeypatch)
+    policy = client.get("/api/v1/automation/policy")
+    assert policy.status_code == 200
+    assert policy.json()["reminder_window_hours"] == 24
+    updated = client.put("/api/v1/automation/policy", json={
+        "enabled": True,
+        "reminder_window_hours": 48,
+        "notify_chair_on_overdue": False,
+        "notify_chair_on_blocked": True,
+        "decision_note": "Maintain central escalation for blocked assignments.",
+    })
+    assert updated.status_code == 200
+    assert updated.json()["reminder_window_hours"] == 48
+    policy_events = client.get("/api/v1/automation/policy/events")
+    assert policy_events.status_code == 200
+    assert policy_events.json()["events"][0]["decision_note"] == "Maintain central escalation for blocked assignments."
+    run = client.post("/api/v1/automation/run-now")
+    assert run.status_code == 200
+    assert run.json()["status"] == "succeeded"
+    history = client.get("/api/v1/automation/runs")
+    assert history.status_code == 200
+    assert history.json()["runs"][0]["trigger"] == "chair_manual"
+    assert history.json()["runs"][0]["status"] == "succeeded"
+
+
+def test_non_chair_cannot_change_global_automation_policy():
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Policy Applicant",
+        "email": "policy-applicant@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": False,
+    })
+    denied = client.put("/api/v1/automation/policy", json={
+        "enabled": False,
+        "reminder_window_hours": 48,
+        "notify_chair_on_overdue": False,
+        "notify_chair_on_blocked": False,
+        "decision_note": "Pause central escalation during controlled policy review.",
+    })
+    assert denied.status_code == 403
+    assert client.get("/api/v1/automation/runs").status_code == 403
+
+
+def test_disabled_automation_policy_records_successful_noop(monkeypatch):
+    _create_chair(monkeypatch)
+    client.put("/api/v1/automation/policy", json={
+        "enabled": False,
+        "reminder_window_hours": 24,
+        "notify_chair_on_overdue": True,
+        "notify_chair_on_blocked": True,
+    })
+    run = client.post("/api/v1/automation/run-now")
+    assert run.status_code == 200
+    assert run.json()["created_notifications"] == {
+        "due_soon": 0, "overdue": 0, "blocked": 0,
+    }
+
+
+def test_member_preference_is_respected_by_scheduled_deadline_evaluation(monkeypatch):
+    member_id, specialist_id, mandate_id = _create_approved_specialist_work(monkeypatch)
+    payload = _work_assignment_payload(member_id, specialist_id, mandate_id)
+    payload["due_at"] = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    created = client.post("/api/v1/work/assignments", json=payload)
+    assert created.status_code == 201
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "work-member@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    saved = client.put("/api/v1/automation/preferences", json={
+        "category": "due_soon", "in_app_enabled": False,
+    })
+    assert saved.status_code == 200
+
+    settings.automation_job_token = "preference-job-test-secret"
+    run = client.post("/api/v1/automation/run", headers={
+        "X-Automation-Job-Token": "preference-job-test-secret",
+    })
+    settings.automation_job_token = ""
+    assert run.status_code == 200
+    assert run.json()["created_notifications"]["due_soon"] == 0
+    inbox = client.get("/api/v1/automation/notifications")
+    assert inbox.status_code == 200
+    assert inbox.json()["notifications"] == []

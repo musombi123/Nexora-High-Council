@@ -56,3 +56,10 @@ The Chair can open controlled reporting cycles, link assignments and member repo
 ### Automated notifications and escalation
 
 The automation foundation provides an externally scheduled, token-protected job endpoint, idempotent in-app deadline reminders, overdue alerts and blocked-work escalations. Members receive their own notification inbox; overdue and blocked alerts also reach the Chair. The Chair can prepare a seven-day operational alert digest for manual WhatsApp hand-off. The job is not self-scheduling: configure an external cron/scheduler to call `POST /api/v1/automation/run` with `X-Automation-Job-Token`. No email, SMS or automatic WhatsApp sending is claimed. See section 13 of `docs/REPORTING_AND_WHATSAPP_AUTOMATION.md`.
+
+
+### Automation control plane and database migrations
+
+The automation control centre supports member-level in-app notification preferences, Chair-controlled global escalation policy, manual Chair evaluation and auditable scheduler execution history. The external scheduler continues to call `POST /api/v1/automation/run`; Chair manual runs use `POST /api/v1/automation/run-now`. No in-process scheduler, email, SMS or automatic WhatsApp delivery is enabled.
+
+Database schema changes are managed through Alembic. From `services/api`, install dependencies and run `alembic upgrade head` before starting the API. API startup now refuses to run against a database without an Alembic version table. Back up valuable databases before the baseline migration. See section 14 of `docs/REPORTING_AND_WHATSAPP_AUTOMATION.md`.

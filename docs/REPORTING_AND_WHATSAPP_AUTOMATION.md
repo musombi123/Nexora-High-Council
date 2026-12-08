@@ -196,4 +196,69 @@ Terminal or submitted assignments are excluded from deadline escalation. Notific
 
 The Chair can prepare a seven-day overdue/blocked alert digest for WhatsApp. The digest is stored as `prepared_not_sent`; the platform opens a prefilled `wa.me` composer only. A human must choose the destination, review the text and tap Send. No automatic WhatsApp dispatch, delivery receipt, email delivery or SMS delivery is implemented.
 
-This phase does not yet provide configurable notification preferences, reminder schedules beyond the upcoming-deadline window, escalation ladders beyond the Chair, retry queues for external providers, or scheduled Council Brief generation. An external scheduler must be configured after a host is selected. The endpoint must be called over HTTPS in production. Database migration planning remains a release prerequisite.
+The initial reminder implementation has since been expanded with member-level in-app preferences, a Chair-controlled global policy, reasoned policy-change history, manual Chair evaluation and durable execution records. The current supported escalation remains limited to the assigned contributor and optional Chair notification; additional escalation tiers, retry queues for external providers and scheduled Council Brief generation remain future work. See section 14 for the current operational controls and migration procedure.
+
+
+## 14. Automation control plane, preferences and schema lifecycle
+
+### Database schema management
+
+The API no longer creates or mutates database tables implicitly at startup. Schema changes are applied from `services/api` using Alembic:
+
+```bash
+python -m pip install -e ".[dev]"
+alembic upgrade head
+```
+
+The initial baseline migration is metadata-driven: on a fresh database it creates the complete current schema; on an existing create_all-era database it creates missing tables and indexes. It also adds the nullable `cycle_reference` field and its index to an older `specialist_work_assignments` table when absent. It does not rebuild tables or delete records. The baseline downgrade is intentionally blocked to prevent accidental destruction of the organisational register. Future schema changes require reviewed, explicit forward revisions.
+
+Before applying this baseline to a valuable database, take and verify a backup. The migration does not claim to reconcile arbitrary hand-edited schemas; inspect schema drift and create a targeted migration if a deployment differs from the repository's known schema.
+
+### Notification preferences
+
+Every authenticated account can enable or disable supported in-app categories independently:
+- `due_soon`
+- `overdue`
+- `blocked`
+
+No preference row means enabled by default. Preference records are scoped to the signed-in user; one user cannot change another user's settings. At this stage only the in-app channel exists. Email, SMS and WhatsApp delivery preferences are not exposed because those channels are not implemented.
+
+### Central automation policy
+
+The Chair controls the global evaluator policy:
+- master enable/disable switch;
+- upcoming deadline window from 1 to 720 hours;
+- whether the Chair receives overdue alerts;
+- whether the Chair receives blocked-work alerts.
+
+Contributor alerts remain governed by the contributor's own category preferences. A disabled global policy makes an automation run a recorded no-op; it does not delete prior notifications or alter assignments. The Chair can invoke a manual evaluation from the command centre. External scheduler runs and Chair-initiated runs are recorded with distinct trigger labels.
+
+### Execution audit and operations
+
+Each accepted run creates an execution record with a unique reference, trigger, status, start/completion timestamps, generated notification counts and a safe error summary. The Chair-only execution history exposes the latest 50 records. Failed runs are marked failed and do not expose exception traces or secrets through the API.
+
+The scheduler endpoint remains `POST /api/v1/automation/run`, authenticated with `X-Automation-Job-Token`. The token is not exposed to browser code. The Chair's manual run uses the authenticated `POST /api/v1/automation/run-now` route. CORS explicitly permits the scheduler header for authorised browser-based operational tooling, but the job token should remain server-side.
+
+The application still does not schedule itself. A hosting provider's cron service or an external scheduler must call the endpoint over HTTPS. Multiple scheduler invocations are safe against duplicate notification creation through recipient-scoped database uniqueness; every invocation is separately recorded. A distributed scheduler lease and automatic retry queue are not yet implemented.
+
+### Current notification and delivery boundaries
+
+- In-app alerts are persisted in the Council database.
+- A notification being created does not mean it was read.
+- A WhatsApp digest is still `prepared_not_sent`; opening a deep link is not proof of sending.
+- The manual WhatsApp workflow does not expose delivery receipts.
+- No email, SMS or Meta WhatsApp Business API integration is implemented.
+- The system does not automatically invent assignments, determine misconduct, accept deliverables or grant authority.
+
+### Operational release checklist
+
+1. Back up the target database and verify the backup can be restored.
+2. Configure the production `DATABASE_URL` and run `alembic upgrade head`.
+3. Confirm `alembic_version` reports `0001_governance_schema`.
+4. Configure a high-entropy `AUTOMATION_JOB_TOKEN` in the server secret store.
+5. Configure HTTPS and restrict scheduler access at the hosting/network layer where available.
+6. Configure the external scheduler cadence only after the hosting provider is selected.
+7. Confirm the Chair's global policy and contributors' preferences.
+8. Run a controlled manual evaluation and inspect the execution history and notification inboxes.
+9. Test WhatsApp digest preview and manual hand-off without assuming a send or delivery receipt.
+10. Confirm backups, monitoring and rollback procedures before opening access to the wider organisation.

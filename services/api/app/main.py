@@ -2,9 +2,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect
 
 from app import models  # noqa: F401 — register ORM tables before metadata initialisation.
-from app.db import Base, engine
+from app.db import engine
 from app.domain.seats import applicant_can_apply_for_seat, list_seats
 from app.routes.auth import router as auth_router
 from app.routes.automation import router as automation_router
@@ -16,9 +17,10 @@ from app.settings import settings
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Bootstrap schema for the initial deployment. Replace with Alembic migrations
-    # before production schema evolution; create_all never alters existing tables.
-    Base.metadata.create_all(bind=engine)
+    # Schema changes are applied explicitly with `alembic upgrade head`.
+    # API startup must never mutate the production schema implicitly.
+    if not inspect(engine).has_table("alembic_version"):
+        raise RuntimeError("Database migrations are not installed. Run `alembic upgrade head` before starting the API.")
     yield
 
 
@@ -34,7 +36,7 @@ app.add_middleware(
     allow_origins=[origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Content-Type", "X-Chair-Bootstrap-Token"],
+    allow_headers=["Content-Type", "X-Chair-Bootstrap-Token", "X-Automation-Job-Token"],
 )
 app.include_router(auth_router)
 app.include_router(governance_router)
