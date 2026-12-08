@@ -24,6 +24,7 @@ from app.schemas import (
     SeatAppointmentCreate, SeatVacateRequest,
     SpecialistSeatChangeCreate, SpecialistSeatChangeDecision,
     SpecialistSeatProposalCreate, SpecialistSeatProposalDecision,
+    SpecialistSeatAppointmentCreate, SpecialistSeatAppointmentEnd,
 )
 from app.settings import settings
 
