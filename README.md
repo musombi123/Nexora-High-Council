@@ -9,10 +9,10 @@ Independent organisational governance website for NEXORA Interactive Studios. Th
 - Exactly six permanent seat definitions: Engine, Gameplay, Art / World, AI / NPC, Platform and Research.
 - Specialist seats are dynamic records governed by central approval and an append-only organisational register.
 - Authenticated member workspaces, structured task reporting and private evidence.
-- Automated Council Brief preparation from accepted reports.
-- Durable delivery outbox with approval, idempotency, retries and provider delivery receipts.
+- Council Brief preparation foundation in development; end-to-end report-triggered generation is not yet connected.
+- Durable delivery outbox architecture specified; dispatch, retries and provider receipts remain to be implemented.
 - WhatsApp is a delivery channel, not the system of record. Official API eligibility and destination compatibility must be verified before activation.
-- Six-day accountability cycles, evidence review, warnings, appeals and audited membership transitions.
+- Six-day accountability cycles, evidence review, warnings, appeals and audited membership transitions are planned; they are not yet production workflows.
 
 The six permanent seats are protected. The exact specialist-seat catalogue, individual office duties, appointment rules and tenure remain subject to further organisational design and are not hard-coded as settled policy.
 
@@ -21,7 +21,7 @@ The six permanent seats are protected. The exact specialist-seat catalogue, indi
 - `apps/web`: React + TypeScript desktop-first web application. Simple Duty is responsive for phones; technical workspaces are desktop-gated.
 - `services/api`: FastAPI service, SQLAlchemy persistence and secure account/session endpoints.
 - PostgreSQL is intended for deployment; SQLite is the zero-configuration local default.
-- Durable database outbox and background worker for report aggregation, cycle evaluation, reminders and messaging.
+- Target architecture: durable database outbox and background worker for report aggregation, cycle evaluation, reminders and messaging; implementation is in progress.
 - Private object storage for evidence uploads.
 - WhatsApp provider adapter configured through environment variables; deployment provider is not selected.
 
