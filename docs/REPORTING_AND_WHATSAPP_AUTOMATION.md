@@ -135,3 +135,9 @@ The hosting provider has not been selected. Keep database, Redis/queue, object s
 - Delivery status reflects provider acknowledgements and webhooks accurately.
 - WhatsApp failure never loses a report or blocks Council review.
 - No deployment host or provider is assumed before configuration is supplied.
+
+## Specialist-seat appointment lifecycle
+
+The Chair may appoint an existing approved member to an active Level 3 specialist seat and may record a reasoned vacancy. The system retains both active and vacated appointment records with appointing actor, timestamps, and reasons. A member can hold one active specialist appointment; a specialist seat can have one active occupant. The member's permanent-seat appointment, if any, is independent and is not changed by specialist appointment or vacancy.
+
+This phase deliberately grants no unapproved operational powers. Specialist appointees do not receive Council-wide voting, Chair authority, appointment authority, specialist-register approval authority, or policy powers. The system exposes each member's own active specialist assignment and gives the Chair the appointment register. Office duties, term lengths, succession and observer/external-participant eligibility remain undecided.
