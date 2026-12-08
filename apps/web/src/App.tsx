@@ -542,7 +542,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
         method: "POST",
         body: JSON.stringify({
           status: value.status, note: value.note,
-          evidence_references: value.evidence.split("\\n").map(line => line.trim()).filter(Boolean),
+          evidence_references: value.evidence.split("\n").map(line => line.trim()).filter(Boolean),
         }),
       });
       setNotice("Work update recorded. Submission remains subject to separate Chair acceptance.");
