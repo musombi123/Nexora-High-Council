@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
-  Activity, ArrowUpRight, CheckCircle2, Crown, FileCheck2, Laptop,
+  Activity, ArrowUpRight, CheckCircle2, ClipboardCheck, Crown, FileCheck2, FileText, Laptop,
   LogIn, LogOut, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
 } from "lucide-react";
 
@@ -8,7 +8,9 @@ type User = { id: number; full_name: string; email: string; has_desktop: boolean
 type Seat = { number: number; slug: string; name: string; occupancy: null | { appointment_id: number; user_id: number; appointed_at: string } };
 type Applicant = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; created_at: string };
 type Workspace = { user: User; isChair: boolean; chairEstablished: boolean; seats: Seat[]; applicants: Applicant[] };
-type Brief = { brief_reference: string; report_count: number; body: string; whatsapp_url: string; status: string; message: string };
+type ReviewReport = { id: number; task_title: string; outcome: string; summary: string; details: string; evidence_reference: string; review_status: string; submitted_at: string; seat_attribution: string; cycle_reference: string | null; submitter: { id: number; full_name: string; email: string } };
+type CouncilBriefPreview = { id: number; brief_reference: string; report_count: number; source_report_ids: number[]; body: string; status: string; message: string };
+type BriefApproval = { brief_reference: string; status: string; delivery_status: string; whatsapp_url: string; message: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -155,6 +157,101 @@ function ChairCommand({ workspace, reload }: { workspace: Workspace; reload: () 
       <div className="panel-title"><div><div className="eyebrow">MEMBERSHIP INTAKE</div><h2>Applicant directory</h2></div><Users size={20} /></div>
       {workspace.applicants.length ? <div className="applicant-list">{workspace.applicants.map(person => <div className="applicant-row" key={person.id}><div><strong>{person.full_name}</strong><span>{person.email}</span></div><span className={person.has_desktop ? "device-ok" : "device-missing"}><Laptop size={13} /> {person.has_desktop ? "Desktop access" : "No desktop"}</span><small>Applicant #{person.id}</small></div>)}</div> : <p className="empty-inline">No pending applicants in the directory.</p>}
     </section>
+    <ChairReviewPanel />
+  </section>;
+}
+
+function ChairReviewPanel() {
+  const [reports, setReports] = useState<ReviewReport[]>([]);
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [period, setPeriod] = useState("");
+  const [cycleReference, setCycleReference] = useState("");
+  const [brief, setBrief] = useState<CouncilBriefPreview | null>(null);
+  const [approval, setApproval] = useState<BriefApproval | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const loadQueue = useCallback(async () => {
+    try {
+      const result = await api<{ reports: ReviewReport[] }>("/api/v1/reports/review-queue");
+      setReports(result.reports);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not load the central review queue.");
+    }
+  }, []);
+
+  useEffect(() => { loadQueue(); }, [loadQueue]);
+
+  async function decide(report: ReviewReport, decision: "accepted" | "rejected" | "correction_requested" | "verified") {
+    const note = (notes[report.id] || "").trim();
+    if (note.length < 10) { setNotice("Add a meaningful review note of at least 10 characters before recording a decision."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api(`/api/v1/reports/${report.id}/review`, {
+        method: "POST", body: JSON.stringify({ decision, note }),
+      });
+      setNotes(current => ({ ...current, [report.id]: "" }));
+      setNotice(`Report #${report.id}: ${decision.replaceAll("_", " ")} recorded.`);
+      await loadQueue();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Review decision failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function prepareBrief(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setNotice(""); setApproval(null);
+    try {
+      const result = await api<CouncilBriefPreview>("/api/v1/council/briefs/prepare", {
+        method: "POST",
+        body: JSON.stringify({ period_label: period, cycle_reference: cycleReference.trim() || null }),
+      });
+      setBrief(result); setNotice(result.message);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Council Brief preparation failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function approveBrief() {
+    if (!brief) return;
+    setBusy(true); setNotice("");
+    try {
+      const result = await api<BriefApproval>(`/api/v1/council/briefs/${brief.id}/approve`, { method: "POST" });
+      setApproval(result); setNotice(result.message);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Brief approval failed."); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="panel-card review-panel">
+    <div className="panel-title"><div><div className="eyebrow">CENTRAL REVIEW AUTHORITY</div><h2>Report review queue</h2></div><ClipboardCheck size={20} /></div>
+    <p className="review-intro">Review contributor submissions individually. Acceptance permits Council inclusion; verification means supporting evidence has actually been checked. Record a reason for every decision.</p>
+    <div className="review-toolbar"><strong>{reports.length} report(s) awaiting review</strong><button className="quiet-button" onClick={loadQueue}><RefreshCw size={13} /> Refresh queue</button></div>
+    {reports.length ? <div className="review-list">{reports.map(report => <article className="review-card" key={report.id}>
+      <div className="review-card-head"><div><span className="seat-number">REPORT #{report.id} · {report.seat_attribution.replaceAll("_", " ").toUpperCase()}</span><h3>{report.task_title}</h3></div><span className="review-state">{report.review_status.replaceAll("_", " ")}</span></div>
+      <div className="review-meta"><span>{report.submitter.full_name} · {report.submitter.email}</span><span>{new Date(report.submitted_at).toLocaleString()}</span></div>
+      <p><strong>Outcome:</strong> {report.outcome.replaceAll("_", " ")} · {report.summary}</p>
+      <details><summary>Read details and evidence reference</summary><p>{report.details}</p><code>{report.evidence_reference}</code></details>
+      <label className="review-note">Review note<textarea rows={2} minLength={10} maxLength={3000} value={notes[report.id] || ""} onChange={e => setNotes(current => ({ ...current, [report.id]: e.target.value }))} placeholder="State what you reviewed, what is missing, or why the decision was made." /></label>
+      <div className="review-actions">
+        <button className="review-accept" disabled={busy} onClick={() => decide(report, "accepted")}>Accept for Council</button>
+        <button className="review-verify" disabled={busy} onClick={() => decide(report, "verified")}>Mark verified</button>
+        <button className="review-correction" disabled={busy} onClick={() => decide(report, "correction_requested")}>Request correction</button>
+        <button className="review-reject" disabled={busy} onClick={() => decide(report, "rejected")}>Reject</button>
+      </div>
+    </article>)}</div> : <div className="empty-inline">The central review queue is clear. New submissions will appear here.</div>}
+    <div className="brief-build">
+      <div className="panel-title"><div><div className="eyebrow">COUNCIL-WIDE REPORTING</div><h2>Prepare Council Brief</h2></div><FileText size={19} /></div>
+      <p>Only accepted and verified reports enter the snapshot. Leave the cycle reference blank to include all currently eligible reports.</p>
+      <form className="brief-form" onSubmit={prepareBrief}>
+        <label>Reporting period<input required minLength={2} maxLength={80} value={period} onChange={e => setPeriod(e.target.value)} placeholder="e.g. Cycle 01 · December 2026" /></label>
+        <label>Cycle reference (optional)<input maxLength={64} value={cycleReference} onChange={e => setCycleReference(e.target.value)} placeholder="e.g. NEXORA-CYCLE-001" /></label>
+        <button className="primary-action" disabled={busy}>Generate review-ready brief</button>
+      </form>
+    </div>
+    {brief && <div className="brief-preview">
+      <div className="brief-preview-head"><div><strong>{brief.brief_reference}</strong><span>{brief.report_count} reviewed source report(s) · {brief.status}</span></div><span className="manual-status">AWAITING APPROVAL</span></div>
+      <pre>{brief.body}</pre>
+      {brief.status === "awaiting_approval" && <button className="primary-action" disabled={busy} onClick={approveBrief}>Approve for manual WhatsApp hand-off</button>}
+      {approval && <div className="approved-handoff"><strong>Approved · Not sent</strong><span>{approval.message}</span><a className="whatsapp-action" href={approval.whatsapp_url} target="_blank" rel="noreferrer">Open WhatsApp composer <ArrowUpRight size={15} /></a></div>}
+    </div>}
+    {notice && <p className="report-notice" role="status">{notice}</p>}
   </section>;
 }
 
@@ -164,29 +261,35 @@ function ReportingPanel() {
   const [summary, setSummary] = useState("");
   const [details, setDetails] = useState("");
   const [evidence, setEvidence] = useState("");
-  const [period, setPeriod] = useState("");
   const [notice, setNotice] = useState("");
-  const [brief, setBrief] = useState<Brief | null>(null);
+  const [reports, setReports] = useState<Array<{ id: number; task_title: string; outcome: string; summary: string; review_status: string; submitted_at: string; seat_attribution: string }>>([]);
   const [busy, setBusy] = useState(false);
+
+  const loadMine = useCallback(async () => {
+    try {
+      const result = await api<{ reports: typeof reports }>("/api/v1/reports/mine");
+      setReports(result.reports);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load your reports."); }
+  }, []);
+
+  useEffect(() => { loadMine(); }, [loadMine]);
+
   async function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice("");
     try {
-      const result = await api<{ id: number; seat_attribution: string }>("/api/v1/reports", { method: "POST", body: JSON.stringify({ task_title: taskTitle, outcome, summary, details, evidence_reference: evidence }) });
-      setNotice(`Report #${result.id} submitted under ${result.seat_attribution}.`);
+      const result = await api<{ id: number; seat_attribution: string }>("/api/v1/reports", {
+        method: "POST",
+        body: JSON.stringify({ task_title: taskTitle, outcome, summary, details, evidence_reference: evidence }),
+      });
+      setNotice(`Report #${result.id} submitted under ${result.seat_attribution}. It is awaiting central review.`);
       setTaskTitle(""); setSummary(""); setDetails(""); setEvidence("");
+      await loadMine();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Report submission failed."); }
     finally { setBusy(false); }
   }
-  async function prepareBrief() {
-    setBusy(true); setNotice("");
-    try {
-      const result = await api<Brief>("/api/v1/council/briefs/prepare", { method: "POST", body: JSON.stringify({ period_label: period }) });
-      setBrief(result); setNotice(result.message);
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Brief preparation failed."); }
-    finally { setBusy(false); }
-  }
+
   return <div className="reporting-workspace">
-    <div className="reporting-note"><strong>Authenticated reporting</strong><span>Reports are attributed to the active permanent seat at submission time. Claims remain pending review.</span></div>
+    <div className="reporting-note"><strong>Authenticated reporting</strong><span>Your submissions are private to your account until central review. Submission does not mean acceptance or verification.</span></div>
     <form className="report-form" onSubmit={submitReport}>
       <label>Task or work item<input required minLength={3} maxLength={180} value={taskTitle} onChange={e => setTaskTitle(e.target.value)} placeholder="What work are you reporting?" /></label>
       <label>Outcome<select value={outcome} onChange={e => setOutcome(e.target.value)}><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="needs_attention">Needs attention</option><option value="failed">Failed</option></select></label>
@@ -195,9 +298,10 @@ function ReportingPanel() {
       <label>Evidence reference<input required minLength={3} maxLength={500} value={evidence} onChange={e => setEvidence(e.target.value)} placeholder="URL, document reference, or evidence ID" /></label>
       <button className="primary-action" disabled={busy}>Submit report</button>
     </form>
-    <div className="brief-generator"><div><strong>Prepare a Council Brief</strong><span>Prepares a traceable summary; it does not verify reports.</span></div><div className="brief-controls"><input value={period} onChange={e => setPeriod(e.target.value)} placeholder="Reporting period" /><button className="quiet-button" disabled={busy || period.trim().length < 2} onClick={prepareBrief}>Prepare brief</button></div></div>
     {notice && <p className="report-notice" role="status">{notice}</p>}
-    {brief && <div className="brief-preview"><div className="brief-preview-head"><div><strong>{brief.brief_reference}</strong><span>{brief.report_count} source report(s) · {brief.status}</span></div><span className="manual-status">NOT SENT</span></div><pre>{brief.body}</pre><a className="whatsapp-action" href={brief.whatsapp_url} target="_blank" rel="noreferrer">Open WhatsApp <ArrowUpRight size={15} /></a><small>Review the message and tap Send in WhatsApp. The platform does not send or confirm delivery.</small></div>}
+    <div className="my-reports"><div className="eyebrow">YOUR SUBMISSION HISTORY</div><h3>My reports</h3>
+      {reports.length ? reports.map(report => <div className="my-report-row" key={report.id}><div><strong>#{report.id} · {report.task_title}</strong><span>{report.summary}</span></div><span className={`report-status status-${report.review_status}`}>{report.review_status.replaceAll("_", " ")}</span></div>) : <p className="empty-inline">You have not submitted any reports yet.</p>}
+    </div>
   </div>;
 }
 
