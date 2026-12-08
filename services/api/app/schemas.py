@@ -57,8 +57,6 @@ class CouncilReportCreate(BaseModel):
         return cleaned
 
 
-class CouncilBriefRequest(BaseModel):
-    period_label: str = Field(min_length=2, max_length=80)
 
 
 class SeatAppointmentCreate(BaseModel):
@@ -93,3 +91,30 @@ class SeatVacateRequest(BaseModel):
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful reason for vacating the seat.")
         return cleaned
+
+
+class CouncilReportReviewRequest(BaseModel):
+    decision: str
+    note: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("decision")
+    @classmethod
+    def valid_decision(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        allowed = {"accepted", "rejected", "correction_requested", "verified"}
+        if cleaned not in allowed:
+            raise ValueError("Decision must be accepted, rejected, correction_requested or verified.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful review note.")
+        return cleaned
+
+
+class CouncilBriefRequest(BaseModel):
+    period_label: str = Field(min_length=2, max_length=80)
+    cycle_reference: str | None = Field(default=None, max_length=64)
