@@ -118,3 +118,96 @@ class CouncilReportReviewRequest(BaseModel):
 class CouncilBriefRequest(BaseModel):
     period_label: str = Field(min_length=2, max_length=80)
     cycle_reference: str | None = Field(default=None, max_length=64)
+
+
+class SpecialistSeatProposalCreate(BaseModel):
+    code: str = Field(min_length=3, max_length=64)
+    name: str = Field(min_length=3, max_length=120)
+    parent_seat_slug: str = Field(min_length=2, max_length=64)
+    rationale: str = Field(min_length=20, max_length=3000)
+
+    @field_validator("code")
+    @classmethod
+    def valid_code(cls, value: str) -> str:
+        import re
+        cleaned = value.strip().lower()
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", cleaned):
+            raise ValueError("Use a stable lowercase code with letters, numbers and hyphens.")
+        return cleaned
+
+    @field_validator("name", "rationale")
+    @classmethod
+    def clean_required_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < (20 if len(value) > 100 else 3):
+            raise ValueError("Provide meaningful proposal details.")
+        return cleaned
+
+    @field_validator("parent_seat_slug")
+    @classmethod
+    def clean_parent(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class SpecialistSeatProposalDecision(BaseModel):
+    decision: str
+    note: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("decision")
+    @classmethod
+    def valid_decision(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"approve", "reject"}:
+            raise ValueError("Decision must be approve or reject.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful decision note.")
+        return cleaned
+
+
+class SpecialistSeatChangeCreate(BaseModel):
+    action: str
+    requested_name: str | None = Field(default=None, min_length=3, max_length=120)
+    successor_seat_id: int | None = Field(default=None, gt=0)
+    rationale: str = Field(min_length=20, max_length=3000)
+
+    @field_validator("action")
+    @classmethod
+    def valid_action(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"rename", "merge", "retire"}:
+            raise ValueError("Action must be rename, merge or retire.")
+        return cleaned
+
+    @field_validator("requested_name", "rationale")
+    @classmethod
+    def clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return " ".join(value.split())
+
+
+class SpecialistSeatChangeDecision(BaseModel):
+    decision: str
+    note: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("decision")
+    @classmethod
+    def valid_decision(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"approve", "reject"}:
+            raise ValueError("Decision must be approve or reject.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful decision note.")
+        return cleaned
