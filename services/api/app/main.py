@@ -32,7 +32,7 @@ app.add_middleware(
     allow_origins=[origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Chair-Bootstrap-Token"],
 )
 app.include_router(auth_router)
 app.include_router(governance_router)
