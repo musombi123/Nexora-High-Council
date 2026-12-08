@@ -4,6 +4,12 @@
 
 This document records the approved structural constraints and the proposed implementation architecture for the Nexora High Council platform. It does not finalise individual office duties, appointment rules, tenure, voting rules or the final specialist-seat catalogue.
 
+### Current implementation increment (December 2026)
+
+The API now accepts authenticated contributor reports, stores them as pending and unassigned, lists a contributor's own reports, and prepares a deterministic Council Brief from that contributor's pending submissions. The brief and a manual WhatsApp hand-off record are persisted. This is not yet a full Council digest: seat assignment, report review/verification, cross-member Council aggregation, Chair/central approval and audit-backed membership administration remain future work. The current implementation does not expose one contributor's reports to another contributor.
+
+WhatsApp delivery is deliberately **click-to-send**, not a Meta API integration. The application creates a WhatsApp deep link containing the exact brief. A user opens WhatsApp, reviews the prefilled text and taps Send. The application cannot confirm that WhatsApp opened, that the user sent the message, or that recipients received it. The outbox therefore remains `prepared_not_sent`; it must never be reported as sent or delivered.
+
 ## 1. Organisation identity and boundary
 
 The High Council platform serves NEXORA Interactive Studios as one organisation. It is a separate application and repository from Nexora Foundry / Procedural Game Foundry. It is not a multi-tenant SaaS and must not import RevelaCode governance, members, records or permissions.
@@ -65,29 +71,27 @@ After an accepted report is committed, the application emits a durable reporting
 
 The system must not invent conclusions, upgrade allegations into facts or silently discard dissenting/failed results. Briefs distinguish member-reported facts, verified findings, reviewer comments and system-generated summaries. AI-generated summaries, if introduced later, remain clearly labelled and traceable to source reports.
 
-## 6. Council review and WhatsApp delivery
+## 6. Council review and WhatsApp click-to-send
 
-The Council Brief is prepared automatically. The Council feed remains the authoritative record; WhatsApp is a notification and distribution channel, not the database of record.
+The Council Brief is prepared in the High Council platform. WhatsApp is a user-controlled hand-off channel, not the system of record. No Meta WhatsApp Business API integration, unofficial WhatsApp library, WhatsApp Web scraping or automated browser sending is part of this design.
 
-Initial safe delivery lifecycle:
-- prepared
-- awaiting_approval
-- approved
-- queued
-- sending
-- sent
-- delivered (only when provider webhook confirms)
-- failed / retry_scheduled / dead_letter
+The intended workflow is:
+1. The platform prepares a deterministic brief from source report records and stores its source report IDs.
+2. The user reviews the complete brief in the High Council interface.
+3. The user selects **Open WhatsApp & Send**.
+4. The platform opens the official WhatsApp deep link (`https://wa.me/?text=...`) with the brief prefilled.
+5. The user reviews the text in WhatsApp and manually taps **Send**.
+6. The user returns to the High Council platform; the platform does not claim delivery or mark the item sent merely because the link was opened.
 
-A central authorised reviewer approves the brief for external delivery. The system then sends it through a provider adapter, records provider message IDs, retries transient failures with bounded exponential backoff, prevents duplicate sends with an idempotency key and processes delivery webhooks. Permanent failures move to a dead-letter state and alert an authorised administrator.
+The current implementation stores a `prepared_not_sent` outbox item. A deep-link launch is not proof that WhatsApp opened, the message was sent, or any recipient received it. The platform must keep these states distinct:
+- `prepared_not_sent`: brief and hand-off URL created.
+- `user_opened_whatsapp`: optional client-side intent telemetry only; not proof of sending.
+- `user_confirmed_sent`: may be recorded only after an explicit user confirmation, clearly labelled as user-reported.
+- `delivered`: not available through this manual flow and must never be inferred.
 
-No WhatsApp credentials, group IDs or deployment host are hard-coded. Provider settings are environment-driven and secrets are stored in the deployment secret manager. Delivery must be disabled safely when configuration is absent.
+The complete brief and evidence references remain in the Council platform. WhatsApp message length limits may require a concise summary and a link to the full brief; never silently truncate source content. Do not include sensitive personal information or raw private evidence in the message.
 
-### WhatsApp group compatibility constraint
-
-Do not assume the official WhatsApp Business Platform can post to an arbitrary existing personal or community group. Meta documents a WhatsApp Groups API, but the integration must validate the account's eligibility, group creation/join flow, participant limits and supported message types before selecting it. If the intended Council group cannot be served by the official API, use a compliant alternative such as approved one-to-one delivery to opted-in council recipients or another channel. Do not use WhatsApp Web scraping, unofficial linked-device libraries or browser automation to send messages.
-
-The application must support previewing the exact message and source brief before dispatch. Message length limits require deterministic chunking with a shared brief ID and sequence numbers; the full brief remains available in the Council platform.
+A future central approval gate may control whether the hand-off button is enabled. That gate must be tied to an authenticated, authorised Council role; do not simulate Chair authority using a public signup field or a hard-coded frontend flag.
 
 ## 7. Automation and reliability requirements
 
