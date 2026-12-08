@@ -1,25 +1,29 @@
-# Nexora Systems — High Council
+# NEXORA Interactive Studios — High Council
 
-Independent organisational governance website for Nexora Systems. This project is separate from Nexora Game Foundry and is not a multi-organisation SaaS.
+Independent organisational governance website for NEXORA Interactive Studios. The platform is separate from Nexora Foundry / Procedural Game Foundry and is not a multi-organisation SaaS.
 
 ## Product scope
 
-- Exactly six permanent council seat definitions.
-- One private dashboard per appointed member; the Chair can oversee all seats.
-- Laptop eligibility gates technical seats (Engine, Gameplay, Art / World, AI / NPC, Platform).
-- Research is the phone-capable Simple Duty seat. Commoners may receive Simple Duty tasks.
-- Reports are generated from structured task results and require evidence before submission.
-- Council feed accepts generated reports only; no general chat.
+- One organisation boundary: NEXORA Interactive Studios.
+- Five organisational levels: one Chairperson; six protected permanent council seats; centrally approved specialist seats; branch/unit leadership; members and contributors.
+- Exactly six permanent seat definitions: Engine, Gameplay, Art / World, AI / NPC, Platform and Research.
+- Specialist seats are dynamic records governed by central approval and an append-only organisational register.
+- Authenticated member workspaces, structured task reporting and private evidence.
+- Automated Council Brief preparation from accepted reports.
+- Durable delivery outbox with approval, idempotency, retries and provider delivery receipts.
+- WhatsApp is a delivery channel, not the system of record. Official API eligibility and destination compatibility must be verified before activation.
 - Six-day accountability cycles, evidence review, warnings, appeals and audited membership transitions.
-- Chair controls appointments, report verification and manual seat vacancies.
+
+The six permanent seats are protected. The exact specialist-seat catalogue, individual office duties, appointment rules and tenure remain subject to further organisational design and are not hard-coded as settled policy.
 
 ## Architecture
 
 - `apps/web`: React + TypeScript desktop-first web application. Simple Duty is responsive for phones; technical workspaces are desktop-gated.
 - `services/api`: FastAPI service, SQLAlchemy persistence and secure account/session endpoints.
-- PostgreSQL is the intended deployment database; SQLite is the zero-configuration local default.
-- Redis + worker: planned scheduled cycle evaluation and notifications.
-- Private object storage: planned evidence uploads.
+- PostgreSQL is intended for deployment; SQLite is the zero-configuration local default.
+- Durable database outbox and background worker for report aggregation, cycle evaluation, reminders and messaging.
+- Private object storage for evidence uploads.
+- WhatsApp provider adapter configured through environment variables; deployment provider is not selected.
 
 ## Account security foundation
 
@@ -27,9 +31,9 @@ Signup creates an applicant account only. Public signup cannot assign Chair, Cou
 
 Set `COOKIE_SECURE=true` behind HTTPS. Configure `ALLOWED_ORIGINS` with exact trusted frontend origins. The current initial schema bootstrap uses SQLAlchemy `create_all`; introduce and apply Alembic migrations before production schema changes. Email verification, password reset, privileged 2FA, rate limiting and secure Chair bootstrap are not yet implemented.
 
-## Governance safeguards
+## Governance and automation safeguards
 
-Automation must not treat an upload failure or unverified allegation as proven misconduct. A cycle evaluation records its inputs and decision. Members can appeal disputed decisions. Chair actions and automated transitions are audit-logged. Evidence is access-controlled and reports must not contain personal matters.
+Automation must not treat an upload failure or unverified allegation as proven misconduct. A cycle evaluation records its inputs and decision. Members can appeal disputed decisions. Chair actions and automated transitions are audit-logged. Evidence is access-controlled and reports must not contain personal matters. Council briefs distinguish reported facts from verified findings. WhatsApp delivery requires explicit approval and never replaces the authoritative Council feed.
 
 ## Local development
 
