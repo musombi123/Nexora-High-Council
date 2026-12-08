@@ -39,3 +39,6 @@ Automation must not treat an upload failure or unverified allegation as proven m
 ## Local development
 
 See `docs/DEVELOPMENT.md`. Copy `services/api/.env.example` to `services/api/.env` and never commit populated environment files.
+
+
+Specialist-seat governance: proposals, Chair approval, rename/merge/retirement and append-only organisational register controls are implemented on the specialist-seat governance workstream. See the governance reporting documentation for the lifecycle and safeguards.
