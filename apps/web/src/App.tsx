@@ -798,6 +798,8 @@ function ReportingPanel() {
   const [summary, setSummary] = useState("");
   const [details, setDetails] = useState("");
   const [evidence, setEvidence] = useState("");
+  const [cycleReference, setCycleReference] = useState("");
+  const [cycles, setCycles] = useState<ReportingCycle[]>([]);
   const [notice, setNotice] = useState("");
   const [reports, setReports] = useState<Array<{ id: number; task_title: string; outcome: string; summary: string; review_status: string; submitted_at: string; seat_attribution: string }>>([]);
   const [busy, setBusy] = useState(false);
@@ -809,17 +811,22 @@ function ReportingPanel() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load your reports."); }
   }, []);
 
-  useEffect(() => { loadMine(); }, [loadMine]);
+  useEffect(() => {
+    loadMine();
+    api<{ cycles: ReportingCycle[] }>("/api/v1/council/cycles")
+      .then(result => setCycles(result.cycles.filter(cycle => cycle.status === "open")))
+      .catch(() => setCycles([]));
+  }, [loadMine]);
 
   async function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice("");
     try {
       const result = await api<{ id: number; seat_attribution: string }>("/api/v1/reports", {
         method: "POST",
-        body: JSON.stringify({ task_title: taskTitle, outcome, summary, details, evidence_reference: evidence }),
+        body: JSON.stringify({ task_title: taskTitle, outcome, summary, details, evidence_reference: evidence, cycle_reference: cycleReference || null }),
       });
       setNotice(`Report #${result.id} submitted under ${result.seat_attribution}. It is awaiting central review.`);
-      setTaskTitle(""); setSummary(""); setDetails(""); setEvidence("");
+      setTaskTitle(""); setSummary(""); setDetails(""); setEvidence(""); setCycleReference("");
       await loadMine();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Report submission failed."); }
     finally { setBusy(false); }
@@ -829,7 +836,7 @@ function ReportingPanel() {
     <div className="reporting-note"><strong>Authenticated reporting</strong><span>Your submissions are private to your account until central review. Submission does not mean acceptance or verification.</span></div>
     <form className="report-form" onSubmit={submitReport}>
       <label>Task or work item<input required minLength={3} maxLength={180} value={taskTitle} onChange={e => setTaskTitle(e.target.value)} placeholder="What work are you reporting?" /></label>
-      <label>Outcome<select value={outcome} onChange={e => setOutcome(e.target.value)}><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="needs_attention">Needs attention</option><option value="failed">Failed</option></select></label>
+      <label>Reporting cycle<select value={cycleReference} onChange={e => setCycleReference(e.target.value)}><option value="">Unassigned / general report</option>{cycles.map(cycle => <option key={cycle.id} value={cycle.cycle_reference}>{cycle.period_label} · {cycle.cycle_reference}</option>)}</select></label>\n      <label>Outcome<select value={outcome} onChange={e => setOutcome(e.target.value)}><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="needs_attention">Needs attention</option><option value="failed">Failed</option></select></label>
       <label>Short summary<input required minLength={3} maxLength={500} value={summary} onChange={e => setSummary(e.target.value)} /></label>
       <label>Details<textarea required minLength={3} maxLength={10000} rows={3} value={details} onChange={e => setDetails(e.target.value)} /></label>
       <label>Evidence reference<input required minLength={3} maxLength={500} value={evidence} onChange={e => setEvidence(e.target.value)} placeholder="URL, document reference, or evidence ID" /></label>
