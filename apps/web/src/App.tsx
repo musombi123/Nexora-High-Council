@@ -801,9 +801,10 @@ function ChairReviewPanel() {
 
 type GovernanceNotification = { id: number; category: string; title: string; body: string; assignment_id: number | null; created_at: string; read_at: string | null };
 
-function NotificationsPanel() {
+function NotificationsPanel({ isChair }: { isChair: boolean }) {
   const [items, setItems] = useState<GovernanceNotification[]>([]);
   const [notice, setNotice] = useState("");
+  const [digest, setDigest] = useState<{ digest_reference: string; whatsapp_url: string; message: string } | null>(null);
   const load = useCallback(async () => {
     try {
       const result = await api<{ notifications: GovernanceNotification[] }>("/api/v1/automation/notifications");
@@ -811,6 +812,14 @@ function NotificationsPanel() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Notifications could not be loaded."); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  async function prepareDigest() {
+    setNotice("");
+    try {
+      const result = await api<{ digest_reference: string; whatsapp_url: string; message: string }>("/api/v1/automation/whatsapp-digest", { method: "POST" });
+      setDigest(result);
+      setNotice(result.message);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "WhatsApp digest could not be prepared."); }
+  }
   async function markRead(id: number) {
     try {
       await api("/api/v1/automation/notifications/" + id + "/read", { method: "POST" });
@@ -819,7 +828,7 @@ function NotificationsPanel() {
   }
   const unread = items.filter(item => !item.read_at).length;
   return <section className="panel-card">
-    <div className="panel-title"><div><div className="eyebrow">AUTOMATED ACCOUNTABILITY</div><h2>Notifications {unread ? "(" + unread + " unread)" : ""}</h2></div><button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div>
+    <div className="panel-title"><div><div className="eyebrow">AUTOMATED ACCOUNTABILITY</div><h2>Notifications {unread ? "(" + unread + " unread)" : ""}</h2></div><div className="review-actions">{isChair && <button className="quiet-button" onClick={prepareDigest}>Prepare WhatsApp digest</button>}<button className="quiet-button" onClick={load}><RefreshCw size={13} /> Refresh</button></div></div>
     <p className="review-intro">Deadline reminders and operational escalations are generated from recorded work status. Alerts are not findings of misconduct.</p>
     {items.length ? items.map(item => <article className="specialist-proposal-card" key={item.id}>
       <div className="review-card-head"><div><strong>{item.title}</strong><span>{item.category.replaceAll("_", " ")} · {new Date(item.created_at).toLocaleString()}</span></div><span className="review-state">{item.read_at ? "READ" : "NEW"}</span></div>
@@ -827,6 +836,7 @@ function NotificationsPanel() {
       {item.assignment_id && <span className="eyebrow">ASSIGNMENT #{item.assignment_id}</span>}
       {!item.read_at && <div className="review-actions"><button className="quiet-button" onClick={() => markRead(item.id)}>Mark as read</button></div>}
     </article>) : <p className="empty-inline">No notifications yet. Alerts appear when the scheduled automation job evaluates deadlines and blockers.</p>}
+    {digest && <div className="approved-handoff"><strong>{digest.digest_reference} · Prepared, not sent</strong><span>{digest.message}</span><a className="whatsapp-action" href={digest.whatsapp_url} target="_blank" rel="noreferrer">Open WhatsApp composer <ArrowUpRight size={15} /></a></div>}
     {notice && <p className="report-notice" role="status">{notice}</p>}
   </section>;
 }
@@ -938,7 +948,7 @@ function App() {
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
           {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section><SpecialistSeatGovernance seats={workspace.seats} isChair={false} />{!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}</>}
-          <NotificationsPanel />
+          <NotificationsPanel isChair={workspace.isChair} />
           <WorkAllocationPanel isChair={workspace.isChair} />
           <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
         </> : <><AuthPanel onAuthenticated={reload} />{authError && <p className="auth-notice" role="status">{authError}</p>}<section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section></>}
