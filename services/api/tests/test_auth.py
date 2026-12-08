@@ -108,7 +108,6 @@ def test_contributor_cannot_prepare_council_wide_brief():
         "has_desktop": True,
     })
     submitted = client.post("/api/v1/reports", json={
-        "cycle_reference": "CYCLE-001",
         "task_title": "Build runtime prototype",
         "outcome": "completed",
         "summary": "Prototype assembled",
@@ -381,7 +380,6 @@ def test_only_chair_can_review_reports_and_decisions_are_audited(monkeypatch):
         "has_desktop": True,
     })
     report = client.post("/api/v1/reports", json={
-        "cycle_reference": "CYCLE-REV-01",
         "task_title": "Complete gameplay integration",
         "outcome": "completed",
         "summary": "Integration completed and locally checked",
@@ -413,6 +411,15 @@ def test_only_chair_can_review_reports_and_decisions_are_audited(monkeypatch):
 
 
 def test_council_brief_requires_review_and_separate_chair_approval(monkeypatch):
+    _create_chair(monkeypatch)
+    opened = client.post("/api/v1/council/cycles", json={
+        "cycle_reference": "CYCLE-REV-02",
+        "period_label": "Cycle 02",
+        "starts_at": "2026-12-01T00:00:00+03:00",
+        "ends_at": "2026-12-31T23:59:59+03:00",
+    })
+    assert opened.status_code == 201
+    client.post("/api/v1/auth/logout")
     client.post("/api/v1/auth/signup", json={
         "full_name": "Contributor Two",
         "email": "contributor-two@example.com",
@@ -428,7 +435,10 @@ def test_council_brief_requires_review_and_separate_chair_approval(monkeypatch):
         "evidence_reference": "private://proof/research-02",
     }).json()
     client.post("/api/v1/auth/logout")
-    _create_chair(monkeypatch)
+    client.post("/api/v1/auth/login", json={
+        "email": "review-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
 
     unreviewed = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Cycle 02",
