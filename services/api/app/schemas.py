@@ -256,3 +256,47 @@ class SpecialistSeatAppointmentEnd(BaseModel):
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful vacancy reason.")
         return cleaned
+
+
+class SpecialistSeatMandateCreate(BaseModel):
+    title: str = Field(min_length=5, max_length=160)
+    purpose: str = Field(min_length=20, max_length=3000)
+    responsibilities: str = Field(min_length=20, max_length=6000)
+    expected_outputs: str = Field(min_length=20, max_length=6000)
+    reporting_requirements: str = Field(min_length=10, max_length=3000)
+    authority_boundaries: str = Field(min_length=20, max_length=4000)
+    working_interfaces: str = Field(min_length=10, max_length=3000)
+    success_measures: str = Field(min_length=20, max_length=4000)
+
+    @field_validator(
+        "title", "purpose", "responsibilities", "expected_outputs",
+        "reporting_requirements", "authority_boundaries", "working_interfaces",
+        "success_measures",
+    )
+    @classmethod
+    def normalise_mandate_text(cls, value: str) -> str:
+        cleaned = "\n".join(
+            " ".join(line.split()) for line in value.splitlines() if line.strip()
+        )
+        return cleaned
+
+
+class SpecialistSeatMandateDecision(BaseModel):
+    decision: str
+    note: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("decision")
+    @classmethod
+    def valid_mandate_decision(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"approve", "reject"}:
+            raise ValueError("Decision must be approve or reject.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_mandate_decision_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful decision note.")
+        return cleaned
