@@ -59,3 +59,37 @@ class CouncilReportCreate(BaseModel):
 
 class CouncilBriefRequest(BaseModel):
     period_label: str = Field(min_length=2, max_length=80)
+
+
+class SeatAppointmentCreate(BaseModel):
+    user_id: int = Field(gt=0)
+    seat_slug: str = Field(min_length=2, max_length=64)
+    reason: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("seat_slug")
+    @classmethod
+    def clean_seat_slug(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not cleaned:
+            raise ValueError("A permanent seat is required.")
+        return cleaned
+
+    @field_validator("reason")
+    @classmethod
+    def clean_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful appointment reason.")
+        return cleaned
+
+
+class SeatVacateRequest(BaseModel):
+    reason: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def clean_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful reason for vacating the seat.")
+        return cleaned
