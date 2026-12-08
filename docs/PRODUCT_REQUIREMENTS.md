@@ -144,3 +144,6 @@ Each active Level 3 specialist seat may have a versioned mandate defining its pu
 Only one mandate proposal may be pending per specialist seat, and only one approved mandate version may be active at a time. Approval supersedes the previous active version without deleting historical versions. Every proposal and decision creates an organisational register event.
 
 An approved mandate documents the role's remit. It does not automatically create software permissions, budget authority, Council voting rights, appointment powers, Chair authority or any capability outside its explicit approved scope. Application permission grants must be separately designed, reviewed and tested. Tenure, succession, performance sanctions and detailed delegation rules remain undecided.
+
+
+Mandate revision note: each approval must retain the preceding version and its decision record; a proposal remains non-operative until the central decision is committed successfully.
