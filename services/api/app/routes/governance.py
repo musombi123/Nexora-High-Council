@@ -24,6 +24,12 @@ router = APIRouter(prefix="/api/v1/governance", tags=["governance-authority"])
 SEATS_BY_SLUG = {seat.slug: seat for seat in COUNCIL_SEATS}
 
 
+@router.get("/bootstrap-status")
+def chair_bootstrap_status(db: Session = Depends(get_db)) -> dict[str, bool]:
+    """Expose only whether initial setup is complete; never expose Chair identity."""
+    return {"established": db.get(ChairpersonAuthority, 1) is not None}
+
+
 @router.post("/bootstrap-chair", status_code=status.HTTP_201_CREATED)
 def bootstrap_chairperson(
     x_chair_bootstrap_token: str | None = Header(default=None, alias="X-Chair-Bootstrap-Token"),
