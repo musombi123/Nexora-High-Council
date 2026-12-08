@@ -108,7 +108,6 @@ def test_contributor_cannot_prepare_council_wide_brief():
         "has_desktop": True,
     })
     submitted = client.post("/api/v1/reports", json={
-        "cycle_reference": "CYCLE-001",
         "task_title": "Build runtime prototype",
         "outcome": "completed",
         "summary": "Prototype assembled",
