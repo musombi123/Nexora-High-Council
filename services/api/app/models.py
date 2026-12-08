@@ -168,3 +168,16 @@ class SeatAppointment(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     end_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class CouncilReportReviewEvent(Base):
+    """Append-only record of every central review decision for a submitted report."""
+
+    __tablename__ = "council_report_review_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("council_reports.id"), nullable=False, index=True)
+    reviewer_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
