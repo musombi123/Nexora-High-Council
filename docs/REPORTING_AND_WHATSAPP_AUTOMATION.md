@@ -1,0 +1,134 @@
+# Governance Structure, Reporting Automation and WhatsApp Delivery
+
+## Status
+
+This document records the approved structural constraints and the proposed implementation architecture for the Nexora High Council platform. It does not finalise individual office duties, appointment rules, tenure, voting rules or the final specialist-seat catalogue.
+
+### Current implementation increment (December 2026)
+
+The API now accepts authenticated contributor reports, stores them as pending and unassigned, lists a contributor's own reports, and prepares a deterministic Council Brief from that contributor's pending submissions. The brief and a manual WhatsApp hand-off record are persisted. This is not yet a full Council digest: seat assignment, report review/verification, cross-member Council aggregation, Chair/central approval and audit-backed membership administration remain future work. The current implementation does not expose one contributor's reports to another contributor.
+
+WhatsApp delivery is deliberately **click-to-send**, not a Meta API integration. The application creates a WhatsApp deep link containing the exact brief. A user opens WhatsApp, reviews the prefilled text and taps Send. The application cannot confirm that WhatsApp opened, that the user sent the message, or that recipients received it. The outbox therefore remains `prepared_not_sent`; it must never be reported as sent or delivered.
+
+## 1. Organisation identity and boundary
+
+The High Council platform serves NEXORA Interactive Studios as one organisation. It is a separate application and repository from Nexora Foundry / Procedural Game Foundry. It is not a multi-tenant SaaS and must not import RevelaCode governance, members, records or permissions.
+
+NEXORA is the studio; Nexora Foundry is its flagship product. Preserve that distinction in product labels and governance records.
+
+## 2. Approved five-level structure
+
+1. **Level 1 — Chairperson:** one central oversight office, separate from the permanent seats.
+2. **Level 2 — Permanent Council:** exactly six protected seats: Engine, Gameplay, Art / World, AI / NPC, Platform and Research.
+3. **Level 3 — Specialist Seats:** specialist seats attached to one of the six permanent seats. They may be proposed, created, merged, renamed or retired only through a central approval workflow and must be recorded in the organisational register.
+4. **Level 4 — Branch and Unit Leadership:** operational coordination of approved branches, units and temporary cross-functional project teams.
+5. **Level 5 — Participation:** members, professional contributors, volunteers, researchers, students/trainees, external contributors and observers. Participation status is separate from organisational level and does not itself grant governance authority.
+
+The six permanent seat definitions are application-controlled constitutional records. Their number and identity must not be changed through ordinary specialist-seat administration. A change to a permanent seat requires a formal constitutional amendment workflow, which is not part of the initial specialist-seat feature.
+
+The exact specialist-seat catalogue and individual office duties remain intentionally undecided. Candidate labels must not be seeded as active seats until approved.
+
+## 3. Specialist-seat organisational register
+
+The register must preserve the history of organisational changes rather than overwrite it.
+
+Each specialist-seat record should include:
+- Stable identifier and unique code.
+- Display name and parent permanent-seat identifier.
+- Status: proposed, active, merged or retired.
+- Proposal rationale and scope statement.
+- Proposer and proposal timestamp.
+- Central approver, decision, decision rationale and decision timestamp.
+- Effective date and, where applicable, successor specialist-seat reference.
+- Immutable audit events for creation, amendment, merge and retirement.
+
+A proposed seat is not active until the central approval action succeeds. Retired seats remain visible in historical records and cannot be assigned new work. Existing reports and assignments retain their original seat references.
+
+## 4. Reporting is the system of record
+
+Members submit reports through authenticated, role-authorised web forms. A report is structured around:
+- Reporting member and their current authorised seat/branch.
+- Assigned task or reporting period.
+- Outcome: completed, blocked, needs attention or failed.
+- Factual summary and detailed observations.
+- Evidence attachments or approved evidence references.
+- Relevant project, issue or decision references.
+- Submission timestamp and reporting-cycle identifier.
+
+The API validates membership, assignment, report completeness, evidence type/size, ownership and access before accepting a report. Evidence remains private and access-controlled. Reports are immutable after submission; corrections create linked follow-up records.
+
+No report is treated as proof merely because a user uploaded a file. Verification state and reviewer decisions must be explicit.
+
+## 5. Automated report preparation
+
+After an accepted report is committed, the application emits a durable reporting event. A background worker:
+1. Loads the accepted report and permitted supporting evidence metadata.
+2. Validates that the report is not withdrawn, duplicated or superseded.
+3. Groups reports by reporting cycle, permanent seat, specialist seat and urgency.
+4. Produces a consistent Council Brief containing an executive summary, seat-by-seat updates, completed work, blockers, risks, evidence references, decisions requested and overdue items.
+5. Records which report IDs and source revisions were included.
+6. Saves a versioned, immutable brief snapshot and places a delivery item in the outbox.
+
+The system must not invent conclusions, upgrade allegations into facts or silently discard dissenting/failed results. Briefs distinguish member-reported facts, verified findings, reviewer comments and system-generated summaries. AI-generated summaries, if introduced later, remain clearly labelled and traceable to source reports.
+
+## 6. Council review and WhatsApp click-to-send
+
+The Council Brief is prepared in the High Council platform. WhatsApp is a user-controlled hand-off channel, not the system of record. No Meta WhatsApp Business API integration, unofficial WhatsApp library, WhatsApp Web scraping or automated browser sending is part of this design.
+
+The intended workflow is:
+1. The platform prepares a deterministic brief from source report records and stores its source report IDs.
+2. The user reviews the complete brief in the High Council interface.
+3. The user selects **Open WhatsApp & Send**.
+4. The platform opens the official WhatsApp deep link (`https://wa.me/?text=...`) with the brief prefilled.
+5. The user reviews the text in WhatsApp and manually taps **Send**.
+6. The user returns to the High Council platform; the platform does not claim delivery or mark the item sent merely because the link was opened.
+
+The current implementation stores a `prepared_not_sent` outbox item. A deep-link launch is not proof that WhatsApp opened, the message was sent, or any recipient received it. The platform must keep these states distinct:
+- `prepared_not_sent`: brief and hand-off URL created.
+- `user_opened_whatsapp`: optional client-side intent telemetry only; not proof of sending.
+- `user_confirmed_sent`: may be recorded only after an explicit user confirmation, clearly labelled as user-reported.
+- `delivered`: not available through this manual flow and must never be inferred.
+
+The complete brief and evidence references remain in the Council platform. WhatsApp message length limits may require a concise summary and a link to the full brief; never silently truncate source content. Do not include sensitive personal information or raw private evidence in the message.
+
+A future central approval gate may control whether the hand-off button is enabled. That gate must be tied to an authenticated, authorised Council role; do not simulate Chair authority using a public signup field or a hard-coded frontend flag.
+
+## 7. Automation and reliability requirements
+
+- Use a durable database outbox; do not rely on in-memory background tasks for critical delivery.
+- Use a worker and scheduler for cycle closing, digest preparation, reminders, retries and webhook reconciliation.
+- Make event processing idempotent.
+- Keep an append-only audit trail for report submission, review, brief generation, approval, dispatch and delivery status.
+- Preserve Africa/Nairobi as the initial organisation timezone, while keeping timestamps timezone-aware and configuration-driven.
+- Support manual retry and safe cancellation before dispatch.
+- Never mark a message delivered solely because the provider accepted the API request.
+- Keep the system fully useful when WhatsApp is unavailable: reports and briefs remain accessible in the Council platform and can be exported.
+- Avoid sending sensitive personal information or raw private evidence into WhatsApp. Send concise summaries and authenticated links to the Council platform.
+
+## 8. Deployment independence
+
+The hosting provider has not been selected. Keep database, Redis/queue, object storage, public API origin, frontend origin, WhatsApp provider and secrets configurable through environment variables. Do not introduce provider-specific assumptions into domain logic.
+
+## 9. Implementation sequence
+
+1. Governance domain and append-only organisational register.
+2. Authenticated member appointments and permission model.
+3. Structured task/report submission and private evidence storage.
+4. Council Brief generation and Council feed.
+5. Durable outbox, approval workflow and provider-neutral delivery interface.
+6. WhatsApp provider integration after group/API eligibility and destination are confirmed.
+7. Six-day cycle scheduler, reminders, appeals and automated accountability evaluation.
+8. Audit, monitoring, retention, backups and security acceptance.
+
+## 10. Acceptance criteria
+
+- The API always exposes exactly six permanent seat definitions.
+- Specialist seats cannot become active without central approval.
+- Specialist-seat retirement never deletes historical records or breaks old report references.
+- An unauthorised user cannot submit, read or review another member's reports.
+- An accepted report reliably creates or updates a Council Brief/outbox item, including after worker restart.
+- Reprocessing the same event does not create duplicate briefs or WhatsApp messages.
+- The exact outbound message is previewable and tied to its source report IDs.
+- Delivery status reflects provider acknowledgements and webhooks accurately.
+- WhatsApp failure never loses a report or blocks Council review.
+- No deployment host or provider is assumed before configuration is supplied.

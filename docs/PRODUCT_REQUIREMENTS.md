@@ -1,8 +1,8 @@
-# Product Requirements — Nexora Systems High Council
+# Product Requirements — NEXORA Interactive Studios High Council
 
 ## 1. Organisation boundary
 
-This application serves Nexora Systems only. It has one organisation boundary and no tenant-creation or multi-organisation features. It is an independent website and repository, not a module inside Nexora Game Foundry.
+This application serves NEXORA Interactive Studios only. It has one organisation boundary and no tenant-creation or multi-organisation features. It is an independent website and repository, not a module inside Nexora Game Foundry.
 
 ## 2. Council seats
 
@@ -94,3 +94,20 @@ WhatsApp delivery is an integration, not the system of record. The Council feed 
 - Timezone-aware deadlines and idempotent scheduled jobs.
 - Automated tests for seat-count invariant, device eligibility, evidence requirement and access control.
 - Backups, monitoring and documented recovery procedures.
+
+
+## 12. Five-level organisational structure and register
+
+The approved structural model is one Chairperson at Level 1; exactly six protected permanent seats at Level 2; centrally approved specialist seats at Level 3; branch/unit leadership at Level 4; and combined members/contributors/observers at Level 5. Participation category is distinct from organisational level. The exact specialist catalogue and individual office duties are not finalised.
+
+Specialist-seat creation, amendment, merger and retirement must use a central approval workflow and append-only organisational register. Retired records remain available for historical reporting and cannot receive new assignments.
+
+## 13. Automated Council Brief and WhatsApp outbox
+
+Accepted structured reports must trigger durable event processing. The system aggregates them into a versioned Council Brief with source report references, completed work, blockers, risks, evidence references and decisions requested. The brief is stored in the Council platform and placed in a durable outbox.
+
+WhatsApp is a delivery channel only. The initial workflow prepares a preview and requires authorised approval before dispatch. Delivery uses a provider adapter, environment-driven credentials, idempotency keys, bounded retries, dead-letter handling and provider webhooks. Provider acceptance is not equivalent to delivery. The platform must remain functional when WhatsApp is unavailable.
+
+Do not use unofficial WhatsApp Web automation or assume an arbitrary existing group is supported by the official Groups API. Validate provider eligibility and group compatibility before activation. If group delivery is unavailable, use an approved compliant alternative.
+
+See [Governance Structure, Reporting Automation and WhatsApp Delivery](REPORTING_AND_WHATSAPP_AUTOMATION.md) for the architecture and implementation sequence.

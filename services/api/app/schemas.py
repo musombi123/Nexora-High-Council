@@ -30,3 +30,32 @@ class UserResponse(BaseModel):
     standing: str
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CouncilReportCreate(BaseModel):
+    cycle_reference: str | None = Field(default=None, max_length=64)
+    task_title: str = Field(min_length=3, max_length=180)
+    outcome: str
+    summary: str = Field(min_length=3, max_length=500)
+    details: str = Field(min_length=3, max_length=10000)
+    evidence_reference: str = Field(min_length=3, max_length=500)
+
+    @field_validator("outcome")
+    @classmethod
+    def valid_outcome(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"completed", "blocked", "needs_attention", "failed"}:
+            raise ValueError("Outcome must be completed, blocked, needs_attention or failed.")
+        return cleaned
+
+    @field_validator("task_title", "summary", "details", "evidence_reference")
+    @classmethod
+    def clean_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("This field cannot be blank.")
+        return cleaned
+
+
+class CouncilBriefRequest(BaseModel):
+    period_label: str = Field(min_length=2, max_length=80)

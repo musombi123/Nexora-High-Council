@@ -7,6 +7,7 @@ from app import models  # noqa: F401 — register ORM tables before metadata ini
 from app.db import Base, engine
 from app.domain.seats import applicant_can_apply_for_seat, list_seats
 from app.routes.auth import router as auth_router
+from app.routes.reporting import router as reporting_router
 from app.settings import settings
 
 
@@ -19,9 +20,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Nexora Systems — High Council API",
-    version="0.2.0",
-    description="Private organisational governance API for Nexora Systems.",
+    title="NEXORA Interactive Studios — High Council API",
+    version="0.3.0",
+    description="Private organisational governance API for NEXORA Interactive Studios.",
     lifespan=lifespan,
 )
 
@@ -33,6 +34,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(auth_router)
+app.include_router(reporting_router)
 
 
 @app.get("/health", tags=["operations"])
