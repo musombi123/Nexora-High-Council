@@ -59,6 +59,8 @@ def bootstrap_chairperson(
         )
 
     authority = ChairpersonAuthority(id=1, user_id=user.id)
+    user.status = "chairperson"
+    user.standing = "chairperson"
     db.add(authority)
     db.add(
         OrganisationRegisterEvent(
