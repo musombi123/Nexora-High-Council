@@ -174,9 +174,9 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
   const [specialistAppointments, setSpecialistAppointments] = useState<SpecialistAppointment[]>([]);
   const [eligibleMembers, setEligibleMembers] = useState<EligibleSpecialistMember[]>([]);
   const [mySpecialistAppointments, setMySpecialistAppointments] = useState<Array<{ appointment_id: number; name: string; code: string; parent_seat_slug: string; appointed_at: string }>>([]);
-  const [appointmentSeatId, setAppointmentSeatId] = useState(\"\");
-  const [appointmentUserId, setAppointmentUserId] = useState(\"\");
-  const [appointmentReason, setAppointmentReason] = useState(\"\");
+  const [appointmentSeatId, setAppointmentSeatId] = useState("");
+  const [appointmentUserId, setAppointmentUserId] = useState("");
+  const [appointmentReason, setAppointmentReason] = useState("");
   const [vacancyReasons, setVacancyReasons] = useState<Record<number, string>>({});
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
