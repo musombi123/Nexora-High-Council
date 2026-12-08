@@ -216,7 +216,7 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates/pending"),
         ]);
         setRegister(all.specialist_seats); setCreationQueue(proposals.proposals); setChangeQueue(changes.proposals);
-        setSpecialistAppointments(appointments.appointments); setEligibleMembers(members.members);
+        setSpecialistAppointments(appointments.appointments); setEligibleMembers(members.members); setPendingMandates(mandateQueue.mandates);
       } else {
         const mine = await api<{ appointments: Array<{ appointment_id: number; name: string; code: string; parent_seat_slug: string; appointed_at: string }> }>("/api/v1/governance/specialist-seat-appointments/mine");
         setMySpecialistAppointments(mine.appointments);
