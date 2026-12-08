@@ -1,8 +1,8 @@
-# Product Requirements — Nexora Systems High Council
+# Product Requirements — NEXORA Interactive Studios High Council
 
 ## 1. Organisation boundary
 
-This application serves Nexora Systems only. It has one organisation boundary and no tenant-creation or multi-organisation features. It is an independent website and repository, not a module inside Nexora Game Foundry.
+This application serves NEXORA Interactive Studios only. It has one organisation boundary and no tenant-creation or multi-organisation features. It is an independent website and repository, not a module inside Nexora Game Foundry.
 
 ## 2. Council seats
 
