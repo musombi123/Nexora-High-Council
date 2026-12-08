@@ -12,7 +12,9 @@ type ReviewReport = { id: number; task_title: string; outcome: string; summary: 
 type CouncilBriefPreview = { id: number; brief_reference: string; report_count: number; source_report_ids: number[]; body: string; status: string; message: string };
 type BriefApproval = { brief_reference: string; status: string; delivery_status: string; whatsapp_url: string; message: string };
 type SpecialistSeatRecord = { id: number; code: string; name: string; parent_seat_slug: string; status: string; proposal_reason?: string; decision_note?: string | null; proposed_by_user_id?: number; approved_by_user_id?: number | null; successor_seat_id?: number | null };
-type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };\ntype SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };\ntype EligibleSpecialistMember = { id: number; full_name: string; email: string };
+type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };
+type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
+type EligibleSpecialistMember = { id: number; full_name: string; email: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -168,7 +170,14 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
   const [activeSeats, setActiveSeats] = useState<SpecialistSeatRecord[]>([]);
   const [register, setRegister] = useState<SpecialistSeatRecord[]>([]);
   const [creationQueue, setCreationQueue] = useState<SpecialistSeatRecord[]>([]);
-  const [changeQueue, setChangeQueue] = useState<SpecialistSeatChange[]>([]);\n  const [specialistAppointments, setSpecialistAppointments] = useState<SpecialistAppointment[]>([]);\n  const [eligibleMembers, setEligibleMembers] = useState<EligibleSpecialistMember[]>([]);\n  const [mySpecialistAppointments, setMySpecialistAppointments] = useState<Array<{ appointment_id: number; name: string; code: string; parent_seat_slug: string; appointed_at: string }>>([]);\n  const [appointmentSeatId, setAppointmentSeatId] = useState(\"\");\n  const [appointmentUserId, setAppointmentUserId] = useState(\"\");\n  const [appointmentReason, setAppointmentReason] = useState(\"\");\n  const [vacancyReasons, setVacancyReasons] = useState<Record<number, string>>({});
+  const [changeQueue, setChangeQueue] = useState<SpecialistSeatChange[]>([]);
+  const [specialistAppointments, setSpecialistAppointments] = useState<SpecialistAppointment[]>([]);
+  const [eligibleMembers, setEligibleMembers] = useState<EligibleSpecialistMember[]>([]);
+  const [mySpecialistAppointments, setMySpecialistAppointments] = useState<Array<{ appointment_id: number; name: string; code: string; parent_seat_slug: string; appointed_at: string }>>([]);
+  const [appointmentSeatId, setAppointmentSeatId] = useState(\"\");
+  const [appointmentUserId, setAppointmentUserId] = useState(\"\");
+  const [appointmentReason, setAppointmentReason] = useState(\"\");
+  const [vacancyReasons, setVacancyReasons] = useState<Record<number, string>>({});
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [parent, setParent] = useState(seats[0]?.slug || "");
