@@ -5,6 +5,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
+from app.settings import settings
 
 engine = create_engine(
     "sqlite://",
@@ -169,3 +170,125 @@ def test_contributor_cannot_prepare_another_users_reports():
         "period_label": "Week 1",
     })
     assert response.status_code == 409
+
+
+def test_chair_bootstrap_is_one_time_and_requires_environment_secret(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "test-bootstrap-secret")
+    signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Initial Chair",
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert signup.status_code == 201
+
+    denied = client.post("/api/v1/governance/bootstrap-chair")
+    assert denied.status_code == 403
+
+    bootstrapped = client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "test-bootstrap-secret"},
+    )
+    assert bootstrapped.status_code == 201
+    assert bootstrapped.json()["status"] == "chairperson_established"
+
+    repeated = client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "test-bootstrap-secret"},
+    )
+    assert repeated.status_code == 409
+
+
+def test_only_chair_can_appoint_and_vacate_permanent_seats(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "test-bootstrap-secret")
+    chair_signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Initial Chair",
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    chair_id = chair_signup.json()["id"]
+    client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "test-bootstrap-secret"},
+    )
+
+    member_signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Platform Applicant",
+        "email": "platform@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    member_id = member_signup.json()["id"]
+    denied = client.post("/api/v1/governance/appointments", json={
+        "user_id": member_id,
+        "seat_slug": "platform",
+        "reason": "Qualified for platform engineering responsibilities.",
+    })
+    assert denied.status_code == 403
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    appointed = client.post("/api/v1/governance/appointments", json={
+        "user_id": member_id,
+        "seat_slug": "platform",
+        "reason": "Qualified for platform engineering responsibilities.",
+    })
+    assert appointed.status_code == 201
+    appointment_id = appointed.json()["appointment_id"]
+    assert appointed.json()["seat_name"] == "Platform"
+
+    roster = client.get("/api/v1/governance/appointments")
+    assert roster.status_code == 200
+    platform = next(item for item in roster.json()["permanent_seats"] if item["slug"] == "platform")
+    assert platform["occupancy"]["user_id"] == member_id
+
+    vacated = client.post(
+        f"/api/v1/governance/appointments/{appointment_id}/vacate",
+        json={"reason": "Appointment concluded following a recorded review."},
+    )
+    assert vacated.status_code == 200
+    assert vacated.json()["status"] == "vacated"
+
+    duplicate = client.post("/api/v1/governance/appointments", json={
+        "user_id": member_id,
+        "seat_slug": "platform",
+        "reason": "Reappointment after vacancy review is approved.",
+    })
+    assert duplicate.status_code == 201
+
+
+def test_desktop_requirement_is_enforced_by_appointment_api(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "test-bootstrap-secret")
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Initial Chair",
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "test-bootstrap-secret"},
+    )
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Phone Applicant",
+        "email": "phone@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": False,
+    })
+    member_id = client.get("/api/v1/auth/me").json()["id"]
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    response = client.post("/api/v1/governance/appointments", json={
+        "user_id": member_id,
+        "seat_slug": "engine",
+        "reason": "Applicant is considered for a technical Council seat.",
+    })
+    assert response.status_code == 422
