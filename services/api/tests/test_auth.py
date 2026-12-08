@@ -314,3 +314,58 @@ def test_desktop_requirement_is_enforced_by_appointment_api(monkeypatch):
         "reason": "Applicant is considered for a technical Council seat.",
     })
     assert response.status_code == 422
+
+
+def test_applicant_directory_requires_chair_authority():
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Applicant One",
+        "email": "one@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    response = client.get("/api/v1/governance/applicants")
+    assert response.status_code == 403
+
+
+def test_chair_can_list_only_applicant_directory_fields(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "test-chair-secret")
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Initial Chair",
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    bootstrapped = client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "test-chair-secret"},
+    )
+    assert bootstrapped.status_code == 201
+
+    client.post("/api/v1/auth/logout")
+    first = client.post("/api/v1/auth/signup", json={
+        "full_name": "Applicant One",
+        "email": "one@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    }).json()
+    client.post("/api/v1/auth/logout")
+    second = client.post("/api/v1/auth/signup", json={
+        "full_name": "Applicant Two",
+        "email": "two@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": False,
+    }).json()
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    response = client.get("/api/v1/governance/applicants")
+    assert response.status_code == 200
+    applicants = response.json()["applicants"]
+    assert {item["id"] for item in applicants} == {first["id"], second["id"]}
+    assert all(set(item) == {
+        "id", "full_name", "email", "has_desktop", "status", "created_at"
+    } for item in applicants)
+    assert all(item["status"] == "applicant" for item in applicants)
