@@ -6,7 +6,7 @@ This document records the approved structural constraints and the proposed imple
 
 ### Current implementation increment (December 2026)
 
-The API now accepts authenticated contributor reports, stores them as pending and unassigned, lists a contributor's own reports, and prepares a deterministic Council Brief from that contributor's pending submissions. The brief and a manual WhatsApp hand-off record are persisted. This is not yet a full Council digest: seat assignment, report review/verification, cross-member Council aggregation, Chair/central approval and audit-backed membership administration remain future work. The current implementation does not expose one contributor's reports to another contributor.
+The API accepts authenticated reports, lists a contributor's own submissions, and prepares a deterministic contributor-scoped Council Brief. Reports inherit a permanent seat only when the submitter has an active appointment. The first authority slice is implemented: one-time environment-secret Chair bootstrap, Chair-only appointment/vacancy of the six permanent seats, database-backed authorisation, device eligibility enforcement, and append-only organisational register events. The current implementation does not expose one contributor's reports to another contributor. Report review/verification, cross-member Council aggregation, central brief approval, specialist-seat approval workflows and complete membership progression remain future work.
 
 WhatsApp delivery is deliberately **click-to-send**, not a Meta API integration. The application creates a WhatsApp deep link containing the exact brief. A user opens WhatsApp, reviews the prefilled text and taps Send. The application cannot confirm that WhatsApp opened, that the user sent the message, or that recipients received it. The outbox therefore remains `prepared_not_sent`; it must never be reported as sent or delivered.
 
@@ -55,7 +55,7 @@ Members submit reports through authenticated, role-authorised web forms. A repor
 - Relevant project, issue or decision references.
 - Submission timestamp and reporting-cycle identifier.
 
-The API validates membership, assignment, report completeness, evidence type/size, ownership and access before accepting a report. Evidence remains private and access-controlled. Reports are immutable after submission; corrections create linked follow-up records.
+The current API authenticates the submitter, records the active permanent-seat appointment at submission time (or `unassigned`), validates required report fields, and restricts report listing/brief preparation to the submitter. Evidence upload, evidence type/size validation, task assignment validation, review/verification and immutable correction workflows remain future work.
 
 No report is treated as proof merely because a user uploaded a file. Verification state and reviewer decisions must be explicit.
 
@@ -91,7 +91,7 @@ The current implementation stores a `prepared_not_sent` outbox item. A deep-link
 
 The complete brief and evidence references remain in the Council platform. WhatsApp message length limits may require a concise summary and a link to the full brief; never silently truncate source content. Do not include sensitive personal information or raw private evidence in the message.
 
-A future central approval gate may control whether the hand-off button is enabled. That gate must be tied to an authenticated, authorised Council role; do not simulate Chair authority using a public signup field or a hard-coded frontend flag.
+The current API has a database-backed Chairperson authority and audited permanent-seat appointment controls. Central approval of a Council Brief before enabling its WhatsApp hand-off is still future work; do not simulate that approval using a frontend flag.
 
 ## 7. Automation and reliability requirements
 

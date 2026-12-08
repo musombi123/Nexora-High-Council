@@ -8,10 +8,11 @@ Independent organisational governance website for NEXORA Interactive Studios. Th
 - Five organisational levels: one Chairperson; six protected permanent council seats; centrally approved specialist seats; branch/unit leadership; members and contributors.
 - Exactly six permanent seat definitions: Engine, Gameplay, Art / World, AI / NPC, Platform and Research.
 - Specialist seats are dynamic records governed by central approval and an append-only organisational register.
-- Authenticated member workspaces, structured task reporting and private evidence.
-- Council Brief preparation foundation in development; end-to-end report-triggered generation is not yet connected.
-- Durable delivery outbox architecture specified; dispatch, retries and provider receipts remain to be implemented.
-- WhatsApp is a delivery channel, not the system of record. Official API eligibility and destination compatibility must be verified before activation.
+- Authenticated contributor reporting and self-only report access; reports inherit a permanent seat only from an active Chair-appointed seat record.
+- One-time environment-secret Chairperson bootstrap, Chair-only permanent-seat appointments/vacancies and append-only register events.
+- Contributor-scoped Council Brief preparation and persistent WhatsApp click-to-send hand-off are implemented; cross-member Council aggregation and report review are pending.
+- Durable manual WhatsApp hand-off outbox records are implemented; the user must review and tap Send in WhatsApp. Automated dispatch and delivery receipts are intentionally not used.
+- WhatsApp is a user-controlled click-to-send channel, not the system of record. No Meta API or unofficial automation is used.
 - Six-day accountability cycles, evidence review, warnings, appeals and audited membership transitions are planned; they are not yet production workflows.
 
 The six permanent seats are protected. The exact specialist-seat catalogue, individual office duties, appointment rules and tenure remain subject to further organisational design and are not hard-coded as settled policy.
@@ -29,7 +30,7 @@ The six permanent seats are protected. The exact specialist-seat catalogue, indi
 
 Signup creates an applicant account only. Public signup cannot assign Chair, Council, Commoner or Observer privileges. Passwords are Argon2-hashed; sessions use random opaque tokens whose SHA-256 digests are stored server-side, delivered in HttpOnly cookies, and revoked on logout. Account endpoints are `POST /api/v1/auth/signup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout` and `GET /api/v1/auth/me`.
 
-Set `COOKIE_SECURE=true` behind HTTPS. Configure `ALLOWED_ORIGINS` with exact trusted frontend origins. The current initial schema bootstrap uses SQLAlchemy `create_all`; introduce and apply Alembic migrations before production schema changes. Email verification, password reset, privileged 2FA, rate limiting and secure Chair bootstrap are not yet implemented.
+Set `COOKIE_SECURE=true` behind HTTPS. Configure `ALLOWED_ORIGINS` with exact trusted frontend origins. The current initial schema bootstrap uses SQLAlchemy `create_all`; introduce and apply Alembic migrations before production schema changes. The initial Chair is established once through `CHAIR_BOOTSTRAP_TOKEN` after the intended account signs in. Remove the secret from the environment after successful bootstrap. Chair appointments are database-authorised and audited. Email verification, password reset, privileged 2FA and rate limiting remain pending.
 
 ## Governance and automation safeguards
 
@@ -37,4 +38,4 @@ Automation must not treat an upload failure or unverified allegation as proven m
 
 ## Local development
 
-See `docs/DEVELOPMENT.md`. Copy `.env.example` to `.env` and never commit populated environment files.
+See `docs/DEVELOPMENT.md`. Copy `services/api/.env.example` to `services/api/.env` and never commit populated environment files.

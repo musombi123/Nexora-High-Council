@@ -75,15 +75,21 @@ High Council → Commoners → Observer.
 
 ## 9. Chair workspace
 
-The Chair workspace shows all six seats, occupants, standing, cycle countdowns, vacancies, reports awaiting review, Commoners eligible for consideration and recent audit events. The Chair can approve, reject or request correction of reports, appoint eligible members, and manually vacate a seat with a recorded reason.
+The initial Chair authority is established through a one-time environment secret after the intended account authenticates. The Chair can appoint eligible applicants to one of the six permanent seats and vacate an appointment with a reason. Every appointment/vacancy is retained in the organisational register. The full Chair workspace, report review controls, Commoners progression and cycle management are not yet implemented.
+
+
+
+### Chairperson bootstrap and permanent-seat appointment authority
+
+The first Chairperson is established once through a strong environment-only `CHAIR_BOOTSTRAP_TOKEN` after the intended user has authenticated. Public signup cannot set authority. The bootstrap is one-time and the token should be removed from the environment after successful setup. The Chairperson is structurally separate from all six permanent seats. Only the Chairperson can appoint or vacate a permanent-seat holder; the server enforces seat uniqueness, user uniqueness, device eligibility and records each change in the organisational register. Historical appointment records are retained.
 
 ## 10. Confidentiality and data minimisation
 
-The platform is for Nexora Systems business only. Do not solicit personal matters in task reports. Collect only account and operational information necessary to run the organisation. Evidence is private by default, access-controlled and subject to retention policy. Do not expose private evidence through guessable public URLs.
+The platform is for NEXORA Interactive Studios business only. Do not solicit personal matters in task reports. Collect only account and operational information necessary to run the organisation. Evidence is private by default, access-controlled and subject to retention policy. Do not expose private evidence through guessable public URLs.
 
 ## 11. Integrations
 
-WhatsApp delivery is an integration, not the system of record. The Council feed remains authoritative. Delivery requires a supported WhatsApp Business/API provider, verified destination and explicit configuration. Never automate posting into a personal WhatsApp group through unofficial scraping or browser automation.
+WhatsApp is a user-controlled click-to-send hand-off, not the system of record. The platform prepares the text and opens a `wa.me` link; an authorised human reviews the message and taps Send. The platform must not claim it sent or delivered the message. No Meta Business API integration or unofficial WhatsApp automation is used.
 
 ## 12. Non-functional requirements
 
@@ -96,18 +102,18 @@ WhatsApp delivery is an integration, not the system of record. The Council feed 
 - Backups, monitoring and documented recovery procedures.
 
 
-## 12. Five-level organisational structure and register
+## 13. Five-level organisational structure and register
 
 The approved structural model is one Chairperson at Level 1; exactly six protected permanent seats at Level 2; centrally approved specialist seats at Level 3; branch/unit leadership at Level 4; and combined members/contributors/observers at Level 5. Participation category is distinct from organisational level. The exact specialist catalogue and individual office duties are not finalised.
 
 Specialist-seat creation, amendment, merger and retirement must use a central approval workflow and append-only organisational register. Retired records remain available for historical reporting and cannot receive new assignments.
 
-## 13. Automated Council Brief and WhatsApp outbox
+## 14. Automated Council Brief and WhatsApp outbox
 
 Accepted structured reports must trigger durable event processing. The system aggregates them into a versioned Council Brief with source report references, completed work, blockers, risks, evidence references and decisions requested. The brief is stored in the Council platform and placed in a durable outbox.
 
-WhatsApp is a delivery channel only. The initial workflow prepares a preview and requires authorised approval before dispatch. Delivery uses a provider adapter, environment-driven credentials, idempotency keys, bounded retries, dead-letter handling and provider webhooks. Provider acceptance is not equivalent to delivery. The platform must remain functional when WhatsApp is unavailable.
+WhatsApp is a delivery channel only. The current workflow prepares a preview and requires a person to open WhatsApp and manually tap Send. The outbox remains `prepared_not_sent`; opening the link is not proof of dispatch or delivery. The platform must remain functional when WhatsApp is unavailable.
 
-Do not use unofficial WhatsApp Web automation or assume an arbitrary existing group is supported by the official Groups API. Validate provider eligibility and group compatibility before activation. If group delivery is unavailable, use an approved compliant alternative.
+Do not use unofficial WhatsApp Web automation or claim delivery from the manual hand-off.
 
 See [Governance Structure, Reporting Automation and WhatsApp Delivery](REPORTING_AND_WHATSAPP_AUTOMATION.md) for the architecture and implementation sequence.
