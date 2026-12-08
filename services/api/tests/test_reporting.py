@@ -15,7 +15,7 @@ def test_brief_groups_reports_and_preserves_reported_not_verified_distinction():
         },
     ], "2026-12-01 to 2026-12-06")
 
-    assert "Accepted reports included: 2" in body
+    assert "Council-reviewed reports included: 2" in body
     assert "ENGINE — 2 report(s)" in body
     assert "NEEDS ATTENTION" in body
     assert "not independently verified" in body

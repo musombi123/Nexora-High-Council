@@ -10,7 +10,7 @@ Independent organisational governance website for NEXORA Interactive Studios. Th
 - Specialist seats are dynamic records governed by central approval and an append-only organisational register.
 - Authenticated contributor reporting and self-only report access; reports inherit a permanent seat only from an active Chair-appointed seat record.
 - One-time environment-secret Chairperson bootstrap, Chair-only permanent-seat appointments/vacancies and append-only register events.
-- Contributor-scoped Council Brief preparation and persistent WhatsApp click-to-send hand-off are implemented; cross-member Council aggregation and report review are pending.
+- Chair-only report review, append-only review decisions, Council-wide briefs from accepted/verified reports, separate Chair brief approval and manual WhatsApp click-to-send hand-off are implemented.
 - Durable manual WhatsApp hand-off outbox records are implemented; the user must review and tap Send in WhatsApp. Automated dispatch and delivery receipts are intentionally not used.
 - WhatsApp is a user-controlled click-to-send channel, not the system of record. No Meta API or unofficial automation is used.
 - Six-day accountability cycles, evidence review, warnings, appeals and audited membership transitions are planned; they are not yet production workflows.
@@ -39,3 +39,6 @@ Automation must not treat an upload failure or unverified allegation as proven m
 ## Local development
 
 See `docs/DEVELOPMENT.md`. Copy `services/api/.env.example` to `services/api/.env` and never commit populated environment files.
+
+
+Specialist-seat governance: proposals, Chair approval, rename/merge/retirement and append-only organisational register controls are implemented on the specialist-seat governance workstream. See the governance reporting documentation for the lifecycle and safeguards.

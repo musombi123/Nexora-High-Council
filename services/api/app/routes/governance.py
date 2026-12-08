@@ -14,10 +14,16 @@ from app.models import (
     ChairpersonAuthority,
     OrganisationRegisterEvent,
     SeatAppointment,
+    SpecialistSeat,
+    SpecialistSeatChangeProposal,
     User,
 )
 from app.routes.auth import get_current_user
-from app.schemas import SeatAppointmentCreate, SeatVacateRequest
+from app.schemas import (
+    SeatAppointmentCreate, SeatVacateRequest,
+    SpecialistSeatChangeCreate, SpecialistSeatChangeDecision,
+    SpecialistSeatProposalCreate, SpecialistSeatProposalDecision,
+)
 from app.settings import settings
 
 router = APIRouter(prefix="/api/v1/governance", tags=["governance-authority"])
@@ -292,3 +298,246 @@ def vacate_seat(
         "status": "vacated",
         "message": "Seat vacancy recorded. The historical appointment remains in the register.",
     }
+
+
+@router.get("/specialist-seats")
+def active_specialist_seats(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> dict[str, object]:
+    rows = db.scalars(select(SpecialistSeat).where(
+        SpecialistSeat.status == "active"
+    ).order_by(SpecialistSeat.parent_seat_slug.asc(), SpecialistSeat.name.asc())).all()
+    return {"specialist_seats": [{
+        "id": item.id, "code": item.code, "name": item.name,
+        "parent_seat_slug": item.parent_seat_slug,
+    } for item in rows]}
+
+
+# Specialist seats are dynamic Level 3 records. The six Level 2 seats remain
+# application-owned constants and are never mutated by these endpoints.
+@router.get("/specialist-seats/register")
+def specialist_seat_register(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.scalars(select(SpecialistSeat).order_by(SpecialistSeat.created_at.asc(), SpecialistSeat.id.asc())).all()
+    return {"specialist_seats": [{
+        "id": item.id, "code": item.code, "name": item.name,
+        "parent_seat_slug": item.parent_seat_slug, "status": item.status,
+        "proposal_reason": item.proposal_reason, "decision_note": item.decision_note,
+        "proposed_by_user_id": item.proposed_by_user_id,
+        "approved_by_user_id": item.approved_by_user_id,
+        "successor_seat_id": item.successor_seat_id,
+        "created_at": item.created_at.isoformat(),
+        "decided_at": item.decided_at.isoformat() if item.decided_at else None,
+        "retired_at": item.retired_at.isoformat() if item.retired_at else None,
+    } for item in rows]}
+
+
+@router.post("/specialist-seats/proposals", status_code=status.HTTP_201_CREATED)
+def propose_specialist_seat(
+    payload: SpecialistSeatProposalCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    if payload.parent_seat_slug not in SEATS_BY_SLUG:
+        raise HTTPException(status_code=422, detail="A specialist seat must belong to one of the six protected permanent seats.")
+    if payload.code in SEATS_BY_SLUG:
+        raise HTTPException(status_code=409, detail="A specialist code cannot reuse a protected permanent-seat identifier.")
+    if db.scalar(select(SpecialistSeat).where(SpecialistSeat.code == payload.code)):
+        raise HTTPException(status_code=409, detail="That specialist-seat code has already been used. Historical codes are never reused.")
+    seat = SpecialistSeat(
+        code=payload.code, name=payload.name, parent_seat_slug=payload.parent_seat_slug,
+        status="proposed", proposal_reason=payload.rationale, proposed_by_user_id=user.id,
+    )
+    db.add(seat)
+    db.flush()
+    db.add(OrganisationRegisterEvent(
+        event_type="specialist_seat_proposed", entity_type="specialist_seat",
+        entity_id=str(seat.id), actor_user_id=user.id,
+        event_payload=json.dumps({
+            "code": seat.code, "name": seat.name,
+            "parent_seat_slug": seat.parent_seat_slug, "rationale": seat.proposal_reason,
+        }),
+    ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="That specialist-seat code is already registered.") from None
+    return {"specialist_seat_id": seat.id, "status": seat.status,
+            "message": "Specialist-seat proposal recorded. It has no authority or active status until the Chair approves it."}
+
+
+@router.get("/specialist-seats/proposals")
+def pending_specialist_seat_proposals(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.scalars(select(SpecialistSeat).where(
+        SpecialistSeat.status == "proposed"
+    ).order_by(SpecialistSeat.created_at.asc(), SpecialistSeat.id.asc())).all()
+    return {"proposals": [{
+        "id": item.id, "code": item.code, "name": item.name,
+        "parent_seat_slug": item.parent_seat_slug, "proposal_reason": item.proposal_reason,
+        "proposed_by_user_id": item.proposed_by_user_id, "created_at": item.created_at.isoformat(),
+    } for item in rows]}
+
+
+@router.post("/specialist-seats/{seat_id}/decision")
+def decide_specialist_seat_proposal(
+    seat_id: int,
+    payload: SpecialistSeatProposalDecision,
+    db: Session = Depends(get_db),
+    chair: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    seat = db.get(SpecialistSeat, seat_id)
+    if seat is None or seat.status != "proposed":
+        raise HTTPException(status_code=404, detail="Pending specialist-seat proposal not found.")
+    seat.approved_by_user_id = chair.id
+    seat.decision_note = payload.note
+    seat.decided_at = datetime.now(timezone.utc)
+    if payload.decision == "approve":
+        seat.status = "active"
+        event_type = "specialist_seat_approved"
+    else:
+        seat.status = "rejected"
+        event_type = "specialist_seat_rejected"
+    db.add(OrganisationRegisterEvent(
+        event_type=event_type, entity_type="specialist_seat",
+        entity_id=str(seat.id), actor_user_id=chair.id,
+        event_payload=json.dumps({
+            "code": seat.code, "name": seat.name,
+            "parent_seat_slug": seat.parent_seat_slug,
+            "decision": payload.decision, "note": payload.note,
+        }),
+    ))
+    db.commit()
+    return {"specialist_seat_id": seat.id, "status": seat.status,
+            "message": "Central specialist-seat decision recorded in the organisational register."}
+
+
+@router.post("/specialist-seats/{seat_id}/changes", status_code=status.HTTP_201_CREATED)
+def propose_specialist_seat_change(
+    seat_id: int,
+    payload: SpecialistSeatChangeCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    seat = db.get(SpecialistSeat, seat_id)
+    if seat is None or seat.status != "active":
+        raise HTTPException(status_code=404, detail="Only an active specialist seat can be changed.")
+    pending = db.scalar(select(SpecialistSeatChangeProposal).where(
+        SpecialistSeatChangeProposal.specialist_seat_id == seat.id,
+        SpecialistSeatChangeProposal.status == "pending",
+    ))
+    if pending:
+        raise HTTPException(status_code=409, detail="A change proposal is already awaiting a central decision for this seat.")
+    if payload.action == "rename" and not payload.requested_name:
+        raise HTTPException(status_code=422, detail="A proposed new name is required for a rename.")
+    if payload.action != "rename" and payload.requested_name:
+        raise HTTPException(status_code=422, detail="A new name is only valid for a rename proposal.")
+    successor = None
+    if payload.action == "merge":
+        if not payload.successor_seat_id:
+            raise HTTPException(status_code=422, detail="Select an active successor specialist seat for a merge.")
+        successor = db.get(SpecialistSeat, payload.successor_seat_id)
+        if successor is None or successor.status != "active" or successor.id == seat.id:
+            raise HTTPException(status_code=422, detail="The merge target must be a different active specialist seat.")
+        if successor.parent_seat_slug != seat.parent_seat_slug:
+            raise HTTPException(status_code=422, detail="A merge must remain within the same protected parent seat.")
+    elif payload.successor_seat_id is not None:
+        raise HTTPException(status_code=422, detail="A successor seat is only valid for a merge.")
+    proposal = SpecialistSeatChangeProposal(
+        specialist_seat_id=seat.id, action=payload.action,
+        requested_name=payload.requested_name, successor_seat_id=payload.successor_seat_id,
+        rationale=payload.rationale, proposed_by_user_id=user.id, status="pending",
+    )
+    db.add(proposal)
+    db.flush()
+    db.add(OrganisationRegisterEvent(
+        event_type=f"specialist_seat_{payload.action}_proposed",
+        entity_type="specialist_seat_change_proposal", entity_id=str(proposal.id),
+        actor_user_id=user.id,
+        event_payload=json.dumps({
+            "specialist_seat_id": seat.id, "action": payload.action,
+            "requested_name": payload.requested_name,
+            "successor_seat_id": payload.successor_seat_id, "rationale": payload.rationale,
+        }),
+    ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A pending change proposal already exists for this specialist seat.") from None
+    return {"proposal_id": proposal.id, "status": proposal.status,
+            "message": "Change proposal recorded. The existing specialist seat remains unchanged until central approval."}
+
+
+@router.get("/specialist-seat-changes/pending")
+def pending_specialist_seat_changes(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    rows = db.scalars(select(SpecialistSeatChangeProposal).where(
+        SpecialistSeatChangeProposal.status == "pending"
+    ).order_by(SpecialistSeatChangeProposal.created_at.asc(), SpecialistSeatChangeProposal.id.asc())).all()
+    return {"proposals": [{
+        "id": item.id, "specialist_seat_id": item.specialist_seat_id,
+        "action": item.action, "requested_name": item.requested_name,
+        "successor_seat_id": item.successor_seat_id, "rationale": item.rationale,
+        "proposed_by_user_id": item.proposed_by_user_id, "created_at": item.created_at.isoformat(),
+    } for item in rows]}
+
+
+@router.post("/specialist-seat-changes/{proposal_id}/decision")
+def decide_specialist_seat_change(
+    proposal_id: int,
+    payload: SpecialistSeatChangeDecision,
+    db: Session = Depends(get_db),
+    chair: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    proposal = db.get(SpecialistSeatChangeProposal, proposal_id)
+    if proposal is None or proposal.status != "pending":
+        raise HTTPException(status_code=404, detail="Pending specialist-seat change proposal not found.")
+    seat = db.get(SpecialistSeat, proposal.specialist_seat_id)
+    if seat is None or seat.status != "active":
+        raise HTTPException(status_code=409, detail="The target specialist seat is no longer active.")
+    proposal.status = "approved" if payload.decision == "approve" else "rejected"
+    proposal.reviewed_by_user_id = chair.id
+    proposal.decision_note = payload.note
+    proposal.decided_at = datetime.now(timezone.utc)
+    event_type = f"specialist_seat_{proposal.action}_{proposal.status}"
+    event_payload = {
+        "specialist_seat_id": seat.id, "code": seat.code,
+        "action": proposal.action, "decision": payload.decision,
+        "decision_note": payload.note, "rationale": proposal.rationale,
+    }
+    if payload.decision == "approve":
+        if proposal.action == "rename":
+            seat.name = proposal.requested_name or seat.name
+            event_payload["new_name"] = seat.name
+        elif proposal.action == "merge":
+            successor = db.get(SpecialistSeat, proposal.successor_seat_id) if proposal.successor_seat_id else None
+            if successor is None or successor.status != "active" or successor.id == seat.id:
+                raise HTTPException(status_code=409, detail="The proposed merge target is no longer active.")
+            if successor.parent_seat_slug != seat.parent_seat_slug:
+                raise HTTPException(status_code=409, detail="The merge target no longer belongs to the same parent seat.")
+            seat.status = "merged"
+            seat.successor_seat_id = successor.id
+            seat.retired_at = datetime.now(timezone.utc)
+            event_payload["successor_seat_id"] = successor.id
+        elif proposal.action == "retire":
+            seat.status = "retired"
+            seat.retired_at = datetime.now(timezone.utc)
+    db.add(OrganisationRegisterEvent(
+        event_type=event_type, entity_type="specialist_seat",
+        entity_id=str(seat.id), actor_user_id=chair.id,
+        event_payload=json.dumps(event_payload),
+    ))
+    db.commit()
+    return {"proposal_id": proposal.id, "specialist_seat_id": seat.id,
+            "proposal_status": proposal.status, "seat_status": seat.status,
+            "successor_seat_id": seat.successor_seat_id,
+            "message": "Specialist-seat change decision recorded. Historical seat and report references are retained."}

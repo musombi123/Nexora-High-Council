@@ -100,7 +100,7 @@ def test_report_requires_authentication():
     assert response.status_code == 401
 
 
-def test_report_submission_and_whatsapp_brief_preparation():
+def test_contributor_cannot_prepare_council_wide_brief():
     client.post("/api/v1/auth/signup", json={
         "full_name": "Contributor Test",
         "email": "contributor@example.com",
@@ -116,29 +116,15 @@ def test_report_submission_and_whatsapp_brief_preparation():
         "evidence_reference": "https://example.test/evidence/1",
     })
     assert submitted.status_code == 201
-    assert submitted.json()["seat_attribution"] == "unassigned"
     assert submitted.json()["status"] == "pending"
-
     prepared = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1, December 2026",
     })
-    assert prepared.status_code == 200
-    body = prepared.json()
-    assert body["report_count"] == 1
-    assert body["delivery_status"] == "not_sent_user_must_review_and_tap_send"
-    assert body["status"] == "awaiting_human_review"
-    assert body["whatsapp_url"].startswith("https://wa.me/?text=")
-    assert "UNASSIGNED CONTRIBUTOR REPORTS" in unquote(body["whatsapp_url"])
-    assert "Nothing has been sent" in body["message"]
+    assert prepared.status_code == 403
 
 
-def test_brief_cannot_be_prepared_without_reports():
-    client.post("/api/v1/auth/signup", json={
-        "full_name": "Contributor Test",
-        "email": "contributor@example.com",
-        "password": "A-long-test-password-123!",
-        "has_desktop": True,
-    })
+def test_brief_cannot_be_prepared_without_reviewed_reports(monkeypatch):
+    _create_chair(monkeypatch)
     response = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1",
     })
@@ -171,7 +157,7 @@ def test_contributor_cannot_prepare_another_users_reports():
     response = client.post("/api/v1/council/briefs/prepare", json={
         "period_label": "Week 1",
     })
-    assert response.status_code == 409
+    assert response.status_code == 403
 
 
 def test_chair_bootstrap_is_one_time_and_requires_environment_secret(monkeypatch):
@@ -369,3 +355,299 @@ def test_chair_can_list_only_applicant_directory_fields(monkeypatch):
         "id", "full_name", "email", "has_desktop", "status", "created_at"
     } for item in applicants)
     assert all(item["status"] == "applicant" for item in applicants)
+
+
+def _create_chair(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "review-phase-secret")
+    signup = client.post("/api/v1/auth/signup", json={
+        "full_name": "Review Chair",
+        "email": "review-chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert signup.status_code == 201
+    bootstrapped = client.post(
+        "/api/v1/governance/bootstrap-chair",
+        headers={"X-Chair-Bootstrap-Token": "review-phase-secret"},
+    )
+    assert bootstrapped.status_code == 201
+
+
+def test_only_chair_can_review_reports_and_decisions_are_audited(monkeypatch):
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Contributor One",
+        "email": "contributor-review@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    report = client.post("/api/v1/reports", json={
+        "cycle_reference": "CYCLE-REV-01",
+        "task_title": "Complete gameplay integration",
+        "outcome": "completed",
+        "summary": "Integration completed and locally checked",
+        "details": "The contributor reports the integration is complete.",
+        "evidence_reference": "private://proof/gameplay-01",
+    })
+    report_id = report.json()["id"]
+    denied = client.get("/api/v1/reports/review-queue")
+    assert denied.status_code == 403
+    client.post("/api/v1/auth/logout")
+
+    _create_chair(monkeypatch)
+    queue = client.get("/api/v1/reports/review-queue")
+    assert queue.status_code == 200
+    assert queue.json()["reports"][0]["id"] == report_id
+    assert queue.json()["reports"][0]["submitter"]["email"] == "contributor-review@example.com"
+
+    reviewed = client.post(f"/api/v1/reports/{report_id}/review", json={
+        "decision": "accepted",
+        "note": "Reviewed the submitted details and accepted for Council reporting.",
+    })
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "accepted"
+    repeat = client.post(f"/api/v1/reports/{report_id}/review", json={
+        "decision": "rejected",
+        "note": "Attempt to alter an already accepted report.",
+    })
+    assert repeat.status_code == 409
+
+
+def test_council_brief_requires_review_and_separate_chair_approval(monkeypatch):
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Contributor Two",
+        "email": "contributor-two@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    report = client.post("/api/v1/reports", json={
+        "cycle_reference": "CYCLE-REV-02",
+        "task_title": "Research procedural generation",
+        "outcome": "completed",
+        "summary": "Research notes compiled",
+        "details": "The research contributor prepared a reproducible note.",
+        "evidence_reference": "private://proof/research-02",
+    }).json()
+    client.post("/api/v1/auth/logout")
+    _create_chair(monkeypatch)
+
+    unreviewed = client.post("/api/v1/council/briefs/prepare", json={
+        "period_label": "Cycle 02",
+        "cycle_reference": "CYCLE-REV-02",
+    })
+    assert unreviewed.status_code == 409
+
+    reviewed = client.post(f"/api/v1/reports/{report['id']}/review", json={
+        "decision": "verified",
+        "note": "Evidence reference was checked and the reported outcome verified.",
+    })
+    assert reviewed.status_code == 200
+
+    prepared = client.post("/api/v1/council/briefs/prepare", json={
+        "period_label": "Cycle 02",
+        "cycle_reference": "CYCLE-REV-02",
+    })
+    assert prepared.status_code == 201
+    brief = prepared.json()
+    assert brief["report_count"] == 1
+    assert brief["status"] == "awaiting_approval"
+    assert "verified" in brief["body"]
+    assert client.get("/api/v1/council/briefs").json()["briefs"][0]["id"] == brief["id"]
+
+    approved = client.post(f"/api/v1/council/briefs/{brief['id']}/approve")
+    assert approved.status_code == 200
+    result = approved.json()
+    assert result["status"] == "approved_for_manual_distribution"
+    assert result["delivery_status"] == "prepared_not_sent"
+    assert result["whatsapp_url"].startswith("https://wa.me/?text=")
+    assert "Nothing has been sent" in result["message"]
+
+    repeated = client.post(f"/api/v1/council/briefs/{brief['id']}/approve")
+    assert repeated.status_code == 409
+
+
+def _signup_specialist_test_user(name, email):
+    response = client.post("/api/v1/auth/signup", json={
+        "full_name": name,
+        "email": email,
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def _establish_specialist_test_chair(monkeypatch):
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "specialist-test-secret")
+    client.post("/api/v1/auth/logout")
+    response = client.post("/api/v1/auth/signup", json={
+        "full_name": "Specialist Chair",
+        "email": "specialist-chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert response.status_code == 201
+    result = client.post("/api/v1/governance/bootstrap-chair",
+                         headers={"X-Chair-Bootstrap-Token": "specialist-test-secret"})
+    assert result.status_code == 201
+
+
+def _login_specialist_test_chair():
+    client.post("/api/v1/auth/logout")
+    response = client.post("/api/v1/auth/login", json={
+        "email": "specialist-chair@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    assert response.status_code == 200
+
+
+def _propose_and_approve_specialist(code, name, parent, monkeypatch):
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-contributor@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    proposed = client.post("/api/v1/governance/specialist-seats/proposals", json={
+        "code": code, "name": name, "parent_seat_slug": parent,
+        "rationale": "This specialist capability needs a dedicated accountable workstream.",
+    })
+    assert proposed.status_code == 201
+    seat_id = proposed.json()["specialist_seat_id"]
+    _login_specialist_test_chair()
+    decision = client.post(f"/api/v1/governance/specialist-seats/{seat_id}/decision", json={
+        "decision": "approve",
+        "note": "The proposed scope is justified and fits the parent seat mandate.",
+    })
+    assert decision.status_code == 200
+    return seat_id
+
+
+def test_specialist_seat_creation_requires_chair_approval_and_preserves_six_seats(monkeypatch):
+    _signup_specialist_test_user("Specialist Contributor", "specialist-contributor@example.com")
+    denied = client.get("/api/v1/governance/specialist-seats/register")
+    assert denied.status_code == 403
+    invalid_parent = client.post("/api/v1/governance/specialist-seats/proposals", json={
+        "code": "render-pipeline", "name": "Rendering Pipeline",
+        "parent_seat_slug": "not-a-permanent-seat",
+        "rationale": "A dedicated rendering workstream is required for quality control.",
+    })
+    assert invalid_parent.status_code == 422
+    proposed = client.post("/api/v1/governance/specialist-seats/proposals", json={
+        "code": "render-pipeline", "name": "Rendering Pipeline",
+        "parent_seat_slug": "engine",
+        "rationale": "A dedicated rendering workstream is required for quality control.",
+    })
+    assert proposed.status_code == 201
+    seat_id = proposed.json()["specialist_seat_id"]
+    _establish_specialist_test_chair(monkeypatch)
+    queue = client.get("/api/v1/governance/specialist-seats/proposals")
+    assert queue.status_code == 200
+    assert queue.json()["proposals"][0]["id"] == seat_id
+    approved = client.post(f"/api/v1/governance/specialist-seats/{seat_id}/decision", json={
+        "decision": "approve",
+        "note": "The scope is necessary and correctly belongs under Engine.",
+    })
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "active"
+    register = client.get("/api/v1/governance/specialist-seats/register")
+    assert register.status_code == 200
+    assert len(register.json()["specialist_seats"]) == 1
+    assert len(client.get("/api/v1/governance/appointments").json()["permanent_seats"]) == 6
+
+
+def test_specialist_seat_rejection_does_not_activate_proposal(monkeypatch):
+    _signup_specialist_test_user("Specialist Contributor", "specialist-contributor@example.com")
+    proposed = client.post("/api/v1/governance/specialist-seats/proposals", json={
+        "code": "experimental-tools", "name": "Experimental Tools",
+        "parent_seat_slug": "platform",
+        "rationale": "This capability proposal is submitted for central evaluation.",
+    })
+    assert proposed.status_code == 201
+    seat_id = proposed.json()["specialist_seat_id"]
+    _establish_specialist_test_chair(monkeypatch)
+    rejected = client.post(f"/api/v1/governance/specialist-seats/{seat_id}/decision", json={
+        "decision": "reject",
+        "note": "The proposed scope duplicates existing Platform responsibilities.",
+    })
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+    retry = client.post(f"/api/v1/governance/specialist-seats/{seat_id}/decision", json={
+        "decision": "approve",
+        "note": "Attempt to activate a rejected proposal later.",
+    })
+    assert retry.status_code == 404
+
+
+def test_specialist_rename_merge_and_retirement_are_central_and_historical(monkeypatch):
+    _signup_specialist_test_user("Specialist Contributor", "specialist-contributor@example.com")
+    _establish_specialist_test_chair(monkeypatch)
+    # Create and activate two specialist records under the same protected parent.
+    first = _propose_and_approve_specialist("shader-pipeline", "Shader Pipeline", "art-world", monkeypatch)
+    second = _propose_and_approve_specialist("environment-art", "Environment Art", "art-world", monkeypatch)
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-contributor@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    rename = client.post(f"/api/v1/governance/specialist-seats/{first}/changes", json={
+        "action": "rename", "requested_name": "Material and Shader Pipeline",
+        "rationale": "The specialist scope has expanded to include material authoring and validation.",
+    })
+    assert rename.status_code == 201
+    rename_id = rename.json()["proposal_id"]
+    assert client.get("/api/v1/governance/specialist-seats/register").status_code == 403
+    _login_specialist_test_chair()
+    pending = client.get("/api/v1/governance/specialist-seat-changes/pending")
+    assert pending.status_code == 200
+    assert pending.json()["proposals"][0]["id"] == rename_id
+    renamed = client.post(f"/api/v1/governance/specialist-seat-changes/{rename_id}/decision", json={
+        "decision": "approve",
+        "note": "The revised name accurately reflects the approved specialist scope.",
+    })
+    assert renamed.status_code == 200
+    register = client.get("/api/v1/governance/specialist-seats/register").json()["specialist_seats"]
+    assert next(item for item in register if item["id"] == first)["name"] == "Material and Shader Pipeline"
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-contributor@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    merge = client.post(f"/api/v1/governance/specialist-seats/{first}/changes", json={
+        "action": "merge", "successor_seat_id": second,
+        "rationale": "Consolidate overlapping art pipeline work into one specialist workstream.",
+    })
+    assert merge.status_code == 201
+    merge_id = merge.json()["proposal_id"]
+    _login_specialist_test_chair()
+    merged = client.post(f"/api/v1/governance/specialist-seat-changes/{merge_id}/decision", json={
+        "decision": "approve",
+        "note": "The two workstreams overlap and the successor can own the combined scope.",
+    })
+    assert merged.status_code == 200
+    assert merged.json()["seat_status"] == "merged"
+    assert merged.json()["successor_seat_id"] == second
+
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={
+        "email": "specialist-contributor@example.com",
+        "password": "A-long-test-password-123!",
+    })
+    retirement = client.post(f"/api/v1/governance/specialist-seats/{second}/changes", json={
+        "action": "retire",
+        "rationale": "The specialist capability is no longer required as a separate workstream.",
+    })
+    assert retirement.status_code == 201
+    retirement_id = retirement.json()["proposal_id"]
+    _login_specialist_test_chair()
+    retired = client.post(f"/api/v1/governance/specialist-seat-changes/{retirement_id}/decision", json={
+        "decision": "approve",
+        "note": "The capability is no longer required and is formally retired.",
+    })
+    assert retired.status_code == 200
+    assert retired.json()["seat_status"] == "retired"
+    final_register = client.get("/api/v1/governance/specialist-seats/register").json()["specialist_seats"]
+    by_id = {item["id"]: item for item in final_register}
+    assert by_id[first]["status"] == "merged"
+    assert by_id[first]["successor_seat_id"] == second
+    assert by_id[second]["status"] == "retired"
