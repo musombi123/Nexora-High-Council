@@ -213,7 +213,6 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
           api<{ proposals: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/proposals"),
           api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
           api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
-          api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
           api<{ appointments: WorkAppointee[] }>("/api/v1/governance/specialist-seat-appointments/register"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates/pending"),
         ]);
@@ -486,7 +485,6 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   const [assignments, setAssignments] = useState<WorkAssignment[]>([]);
   const [seats, setSeats] = useState<WorkSeat[]>([]);
   const [mandates, setMandates] = useState<SpecialistMandate[]>([]);
-  const [members, setMembers] = useState<EligibleSpecialistMember[]>([]);
   const [appointees, setAppointees] = useState<WorkAppointee[]>([]);
   const [seatId, setSeatId] = useState("");
   const [mandateId, setMandateId] = useState("");
@@ -500,14 +498,14 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
   const load = useCallback(async () => {
     try {
       if (isChair) {
-        const [work, seatResult, mandateResult, memberResult, memberResult2] = await Promise.all([
+        const [work, seatResult, mandateResult, memberResult2] = await Promise.all([
           api<{ assignments: WorkAssignment[] }>("/api/v1/work/register"),
           api<{ specialist_seats: WorkSeat[] }>("/api/v1/governance/specialist-seats"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates"),
           api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
         ]);
         setAssignments(work.assignments); setSeats(seatResult.specialist_seats);
-        setMandates(mandateResult.mandates); setMembers(memberResult.members); setAppointees(memberResult2.appointments);
+        setMandates(mandateResult.mandates); setAppointees(memberResult2.appointments);
       } else {
         const work = await api<{ assignments: WorkAssignment[] }>("/api/v1/work/mine");
         setAssignments(work.assignments);
