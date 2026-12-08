@@ -7,7 +7,7 @@ import {
 type User = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; standing: string };
 type Seat = { number: number; slug: string; name: string; occupancy: null | { appointment_id: number; user_id: number; appointed_at: string } };
 type Applicant = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; created_at: string };
-type Workspace = { user: User; isChair: boolean; seats: Seat[]; applicants: Applicant[] };
+type Workspace = { user: User; isChair: boolean; chairEstablished: boolean; seats: Seat[]; applicants: Applicant[] };
 type Brief = { brief_reference: string; report_count: number; body: string; whatsapp_url: string; status: string; message: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -214,7 +214,7 @@ function App() {
       setLoading(true); setAuthError("");
       try {
         const user = await api<User>("/api/v1/auth/me");
-        const appointment = await api<{ is_chairperson: boolean; appointment: unknown }>("/api/v1/governance/me/appointment");
+        const [appointment, bootstrapStatus] = await Promise.all([\n          api<{ is_chairperson: boolean; appointment: unknown }>("/api/v1/governance/me/appointment"),\n          api<{ established: boolean }>("/api/v1/governance/bootstrap-status"),\n        ]);
         let seats: Seat[] = []; let applicants: Applicant[] = [];
         if (appointment.is_chairperson) {
           const [seatData, applicantData] = await Promise.all([
@@ -226,7 +226,7 @@ function App() {
           const publicSeats = await api<{ seats: Array<{ number: number; slug: string; name: string }> }>("/api/v1/seats");
           seats = publicSeats.seats.map(seat => ({ ...seat, occupancy: null }));
         }
-        if (active) setWorkspace({ user, isChair: appointment.is_chairperson, seats, applicants });
+        if (active) setWorkspace({ user, isChair: appointment.is_chairperson, chairEstablished: bootstrapStatus.established, seats, applicants });
       } catch (error) {
         if (active) { setWorkspace(null); setAuthError(error instanceof Error ? error.message : "Please sign in."); }
       } finally { if (active) setLoading(false); }
@@ -246,7 +246,7 @@ function App() {
       <div className="content"><section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>NEXORA<br />STUDIOS</span></div></section>
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
-          {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section><ChairBootstrap onComplete={reload} /></>}
+          {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section>{!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}</>}
           <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
         </> : <><AuthPanel onAuthenticated={reload} />{authError && <p className="auth-notice" role="status">{authError}</p>}<section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section></>}
         <footer>NEXORA INTERACTIVE STUDIOS <span>•</span> HIGH COUNCIL <span>•</span> INTERNAL ORGANISATIONAL PLATFORM</footer>
