@@ -16,7 +16,8 @@ type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: st
 type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
 type EligibleSpecialistMember = { id: number; full_name: string; email: string };
 type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };
-type WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };\ntype WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
+type WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };
+type WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
 type WorkAppointee = { specialist_seat_id: number; user_id: number; member_name: string; member_email: string; status: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -213,7 +214,6 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
           api<{ specialist_seats: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/register"),
           api<{ proposals: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/proposals"),
           api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
-          api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
           api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
           api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates/pending"),
