@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{font-family:'DM Sans',sans-serif;color:#edf2f7;background:#0c1118;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+body{margin:0;min-width:320px;min-height:100vh;background:#0c1118}
+button,a{font:inherit}
+.app-shell{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr)}
+.sidebar{position:sticky;top:0;height:100vh;padding:28px 18px 20px;background:#101720;border-right:1px solid #202b38;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;padding:0 9px 38px}
+.brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#c49b55;color:#101720}
+.brand strong,.brand span{display:block;font-family:Manrope,sans-serif;letter-spacing:1.8px}
+.brand strong{font-size:14px}.brand span{font-size:9px;color:#8c9aaa;margin-top:3px}
+.workspace-label,.eyebrow{font-size:10px;font-weight:700;letter-spacing:1.7px;color:#c49b55}
+.workspace-label{padding:0 10px 12px}
+.sidebar nav{display:grid;gap:6px}
+.nav-link{display:flex;align-items:center;gap:12px;padding:12px 11px;color:#9aa8b7;text-decoration:none;border-radius:8px;font-size:13px}
+.nav-link.active{color:#f2d7a2;background:#2a2b2a}
+.sidebar-bottom{margin-top:auto;padding:13px 9px;border-top:1px solid #25303c;display:flex;gap:9px;align-items:center;color:#8291a1;font-size:10px}
+.sidebar-bottom svg{color:#c49b55;flex-shrink:0}
+.main-panel{min-width:0}
+.topbar{height:68px;padding:0 4.2%;border-bottom:1px solid #202b38;display:flex;align-items:center;justify-content:space-between;color:#a5b0bd;font-size:12px}
+.breadcrumb span{padding:0 9px;color:#596777}
+.topbar-right{display:flex;align-items:center;gap:8px;font-size:11px}
+.status-dot,.vacancy i{width:7px;height:7px;border-radius:50%;background:#c49b55;display:inline-block}
+.content{max-width:1440px;margin:auto;padding:38px 4.2% 24px}
+.welcome{display:flex;justify-content:space-between;align-items:center;padding:8px 0 30px}
+h1,h2,h3,p{margin-top:0}
+h1,h2,h3{font-family:Manrope,sans-serif}
+h1{font-size:clamp(27px,3vw,39px);letter-spacing:-1.6px;margin:10px 0}
+h1 span{color:#c49b55}
+.welcome p,.section-heading p{color:#8795a5;font-size:13px;margin:0}
+.welcome-seal{width:94px;height:94px;border:1px solid #4b402d;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;color:#c49b55}
+.welcome-seal span{font-size:8px;line-height:1.4;letter-spacing:1.5px;text-align:center}
+.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.metric-card,.seat-card,.panel-card{background:#121b25;border:1px solid #243140;border-radius:11px}
+.metric-card{padding:17px;display:grid;justify-items:start;gap:7px}
+.metric-icon{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:#28271f;color:#c49b55;margin-bottom:5px}
+.metric-card>span{font-size:11px;color:#9aa8b7}
+.metric-card strong{font-family:Manrope,sans-serif;font-size:28px;letter-spacing:-1px}
+.metric-card small{font-size:10px;color:#68798b}
+.section-heading{display:flex;align-items:end;justify-content:space-between;margin:38px 0 16px}
+.section-heading h2,.panel-title h2{font-size:19px;margin:6px 0}
+.section-heading p{font-size:11px}
+.quiet-button{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid #344354;color:#bac5d0;padding:9px 12px;border-radius:7px;font-size:11px}
+.seat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.seat-card{padding:17px;transition:border-color .2s}
+.seat-card:hover{border-color:#80683f}
+.seat-card-top,.seat-card-footer{display:flex;align-items:center;justify-content:space-between}
+.seat-number{font-size:9px;font-weight:700;letter-spacing:1.4px;color:#c49b55}
+.vacancy{font-size:10px;color:#8c9aaa;display:flex;align-items:center;gap:6px}
+.vacancy i{background:#788696;width:6px;height:6px}
+.seat-card h3{font-size:17px;margin:17px 0 6px}
+.seat-card p{font-size:11px;line-height:1.6;color:#8493a3;min-height:36px;margin-bottom:15px}
+.seat-card-footer{border-top:1px solid #263342;padding-top:12px;color:#8998a8;font-size:10px}
+.seat-card-footer>span:first-child{display:flex;align-items:center;gap:6px}
+.seat-card-footer svg{color:#c49b55}
+.arrow{display:grid;place-items:center}
+.lower-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:18px}
+.panel-card{padding:19px;min-height:220px}
+.panel-title{display:flex;justify-content:space-between;align-items:center}
+.panel-title>svg{color:#c49b55}
+.empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;padding:21px 18px 8px;gap:7px}
+.empty-icon{width:39px;height:39px;border-radius:10px;background:#202a34;display:grid;place-items:center;color:#c49b55}
+.empty-state strong,.cycle-placeholder strong{font-size:12px}
+.empty-state span,.cycle-placeholder span{font-size:10px;line-height:1.6;color:#8493a3;max-width:280px}
+.cycle-placeholder{padding:22px 3px 0;display:flex;flex-direction:column;gap:8px}
+.cycle-track{height:5px;border-radius:5px;background:#283442;margin-top:7px;overflow:hidden}
+.cycle-track i{display:block;width:0;height:100%;background:#c49b55}
+.cycle-placeholder small{color:#758698;font-size:9px}
+footer{padding:28px 0 4px;color:#68798a;font-size:9px;letter-spacing:1.3px}
+footer span{color:#c49b55;padding:0 5px}
+@media(max-width:1050px){.app-shell{grid-template-columns:205px minmax(0,1fr)}.seat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.app-shell{display:block}.sidebar{position:relative;height:auto;padding:15px 16px;border-right:0;border-bottom:1px solid #202b38}.brand{padding:0}.workspace-label,.sidebar nav,.sidebar-bottom{display:none}.topbar{height:52px;padding:0 18px}.content{padding:26px 17px}.welcome-seal{width:70px;height:70px}.welcome-seal svg{width:20px}.welcome-seal span{font-size:7px}.metric-grid{gap:9px}.metric-card{padding:13px}.seat-grid,.lower-grid{grid-template-columns:1fr}.section-heading{align-items:start;gap:12px;flex-direction:column}.quiet-button{display:none}h1{font-size:28px}.seat-card p{min-height:0}}
