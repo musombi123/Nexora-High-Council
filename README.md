@@ -46,3 +46,8 @@ See `docs/DEVELOPMENT.md`. Copy `services/api/.env.example` to `services/api/.en
 Specialist-seat governance: proposals, Chair approval, rename/merge/retirement and append-only organisational register controls are implemented on the specialist-seat governance workstream. See the governance reporting documentation for the lifecycle and safeguards.
 
 - Versioned specialist-seat mandate proposals and central approval, including remit, deliverables, reporting, authority boundaries and success measures. Mandates are documentary policy records and do not automatically grant software permissions.
+
+
+### Reporting cycles and accountability monitoring
+
+The Chair can open controlled reporting cycles, link assignments and member reports to an open cycle, monitor overdue and blocked work from recorded dates and statuses, and close a cycle with an auditable count snapshot. These are request-driven operational metrics, not automated performance ratings or scheduled reminders. See `docs/REPORTING_AND_WHATSAPP_AUTOMATION.md`.
