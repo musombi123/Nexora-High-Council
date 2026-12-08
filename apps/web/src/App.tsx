@@ -801,7 +801,7 @@ function ChairReviewPanel() {
 
 type GovernanceNotification = { id: number; category: string; title: string; body: string; assignment_id: number | null; created_at: string; read_at: string | null };
 type NotificationPreference = { category: string; in_app_enabled: boolean };
-type AutomationPolicy = { enabled: boolean; reminder_window_hours: number; notify_chair_on_overdue: boolean; notify_chair_on_blocked: boolean; updated_at: string };
+type AutomationPolicy = { enabled: boolean; reminder_window_hours: number; notify_chair_on_overdue: boolean; notify_chair_on_blocked: boolean; decision_note: string; updated_at: string };
 type AutomationRun = { id: number; run_reference: string; trigger: string; status: string; started_at: string; completed_at: string | null; summary: Record<string, number>; error_message: string | null };
 
 function NotificationsPanel({ isChair }: { isChair: boolean }) {
@@ -908,6 +908,7 @@ function NotificationsPanel({ isChair }: { isChair: boolean }) {
         <label>Upcoming deadline window (hours)<input type="number" min={1} max={720} required value={policy.reminder_window_hours} onChange={e => setPolicy(current => current ? { ...current, reminder_window_hours: Number(e.target.value) } : current)} /></label>
         <label className="check-label"><input type="checkbox" checked={policy.notify_chair_on_overdue} onChange={e => setPolicy(current => current ? { ...current, notify_chair_on_overdue: e.target.checked } : current)} /> Notify Chair about overdue assignments</label>
         <label className="check-label"><input type="checkbox" checked={policy.notify_chair_on_blocked} onChange={e => setPolicy(current => current ? { ...current, notify_chair_on_blocked: e.target.checked } : current)} /> Notify Chair about blocked assignments</label>
+        <label>Reason for this policy change<textarea required minLength={10} maxLength={1000} rows={2} value={policy.decision_note} onChange={e => setPolicy(current => current ? { ...current, decision_note: e.target.value } : current)} placeholder="Record why this central escalation policy is changing." /></label>
         <div className="review-actions"><button className="primary-action" disabled={busy}>Save central policy</button><button type="button" className="quiet-button" disabled={busy} onClick={runNow}><RefreshCw size={14} /> Run evaluation now</button></div>
       </form>
       <p className="review-intro">The external scheduler uses the same policy. Manual runs are recorded separately and do not replace the scheduled service.</p>
