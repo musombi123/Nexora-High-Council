@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, field_validator
+from datetime import datetime\n\nfrom pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, field_validator
 
 
 class SignupRequest(BaseModel):
@@ -304,6 +304,76 @@ class SpecialistSeatMandateDecision(BaseModel):
     @field_validator("note")
     @classmethod
     def clean_mandate_decision_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful decision note.")
+        return cleaned
+
+
+class SpecialistWorkAssignmentCreate(BaseModel):
+    specialist_seat_id: int = Field(gt=0)
+    mandate_id: int = Field(gt=0)
+    assigned_to_user_id: int = Field(gt=0)
+    title: str = Field(min_length=5, max_length=180)
+    objective: str = Field(min_length=20, max_length=4000)
+    deliverable: str = Field(min_length=10, max_length=4000)
+    acceptance_criteria: str = Field(min_length=20, max_length=5000)
+    due_at: datetime | None = None
+
+    @field_validator("title", "objective", "deliverable", "acceptance_criteria")
+    @classmethod
+    def clean_assignment_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Assignment fields cannot be blank.")
+        return cleaned
+
+
+class SpecialistWorkUpdate(BaseModel):
+    status: str
+    note: str = Field(min_length=10, max_length=4000)
+    evidence_references: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("status")
+    @classmethod
+    def valid_work_status(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"in_progress", "blocked", "submitted"}:
+            raise ValueError("Status must be in_progress, blocked or submitted.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_work_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful work update.")
+        return cleaned
+
+    @field_validator("evidence_references")
+    @classmethod
+    def clean_evidence_references(cls, values: list[str]) -> list[str]:
+        cleaned = list(dict.fromkeys(" ".join(value.split()) for value in values if value.strip()))
+        if any(len(value) > 500 for value in cleaned):
+            raise ValueError("Each evidence reference must be 500 characters or fewer.")
+        return cleaned
+
+
+class SpecialistWorkDecision(BaseModel):
+    decision: str
+    note: str = Field(min_length=10, max_length=4000)
+
+    @field_validator("decision")
+    @classmethod
+    def valid_work_decision(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"accept", "request_changes", "cancel"}:
+            raise ValueError("Decision must be accept, request_changes or cancel.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_work_decision_note(cls, value: str) -> str:
         cleaned = " ".join(value.split())
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful decision note.")
