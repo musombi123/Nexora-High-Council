@@ -31,6 +31,7 @@ client = TestClient(app)
 
 
 def setup_function():
+    client.cookies.clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
@@ -86,7 +87,6 @@ def test_bad_credentials_do_not_create_session():
     assert response.status_code == 401
     assert client.get("/api/v1/auth/me").status_code == 401
 
-from urllib.parse import unquote
 
 
 def test_report_requires_authentication():
@@ -209,7 +209,6 @@ def test_only_chair_can_appoint_and_vacate_permanent_seats(monkeypatch):
         "password": "A-long-test-password-123!",
         "has_desktop": True,
     })
-    chair_id = chair_signup.json()["id"]
     client.post(
         "/api/v1/governance/bootstrap-chair",
         headers={"X-Chair-Bootstrap-Token": "test-bootstrap-secret"},
