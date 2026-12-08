@@ -15,7 +15,8 @@ type SpecialistSeatRecord = { id: number; code: string; name: string; parent_sea
 type SpecialistSeatChange = { id: number; specialist_seat_id: number; action: string; requested_name: string | null; successor_seat_id: number | null; rationale: string; proposed_by_user_id: number };
 type SpecialistAppointment = { id: number; specialist_seat_id: number; specialist_seat_name: string; specialist_seat_code: string; parent_seat_slug: string; user_id: number; member_name: string; member_email: string; status: string; appointment_reason: string; appointed_at: string; ended_at: string | null; end_reason: string | null };
 type EligibleSpecialistMember = { id: number; full_name: string; email: string };
-type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };\ntype WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };\ntype WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
+type SpecialistMandate = { id: number; specialist_seat_id: number; version: number; title: string; purpose: string; responsibilities: string; expected_outputs: string; reporting_requirements: string; authority_boundaries: string; working_interfaces: string; success_measures: string; status: string; decision_note: string | null; created_at: string };
+type WorkAssignment = { id: number; specialist_seat_id: number; mandate_id: number; assigned_to_user_id: number; title: string; objective: string; deliverable: string; acceptance_criteria: string; due_at: string | null; status: string; progress_note: string; submission_note: string; evidence_references: string[]; decision_note: string | null };\ntype WorkSeat = { id: number; code: string; name: string; parent_seat_slug: string };
 type WorkAppointee = { specialist_seat_id: number; user_id: number; member_name: string; member_email: string; status: string };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -213,7 +214,8 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
           api<{ proposals: SpecialistSeatRecord[] }>("/api/v1/governance/specialist-seats/proposals"),
           api<{ proposals: SpecialistSeatChange[] }>("/api/v1/governance/specialist-seat-changes/pending"),
           api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
-          api<{ appointments: WorkAppointee[] }>("/api/v1/governance/specialist-seat-appointments/register"),
+          api<{ appointments: SpecialistAppointment[] }>("/api/v1/governance/specialist-seat-appointments/register"),
+          api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates/pending"),
         ]);
         setRegister(all.specialist_seats); setCreationQueue(proposals.proposals); setChangeQueue(changes.proposals);
@@ -502,7 +504,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
           api<{ assignments: WorkAssignment[] }>("/api/v1/work/register"),
           api<{ specialist_seats: WorkSeat[] }>("/api/v1/governance/specialist-seats"),
           api<{ mandates: SpecialistMandate[] }>("/api/v1/governance/specialist-seat-mandates"),
-          api<{ members: EligibleSpecialistMember[] }>("/api/v1/governance/specialist-seat-appointments/eligible-members"),
+          api<{ appointments: WorkAppointee[] }>("/api/v1/governance/specialist-seat-appointments/register"),
         ]);
         setAssignments(work.assignments); setSeats(seatResult.specialist_seats);
         setMandates(mandateResult.mandates); setAppointees(memberResult2.appointments);
