@@ -1270,3 +1270,38 @@ def test_cycle_dates_require_timezone_and_end_after_start(monkeypatch):
         "ends_at": "2026-12-01T00:00:00+03:00",
     })
     assert invalid_order.status_code == 422
+
+
+def test_scheduled_automation_is_disabled_without_secret():
+    settings.automation_job_token = ""
+    response = client.post("/api/v1/automation/run")
+    assert response.status_code == 503
+
+
+def test_scheduled_automation_rejects_invalid_secret():
+    settings.automation_job_token = "a-long-test-only-secret"
+    response = client.post(
+        "/api/v1/automation/run",
+        headers={"X-Automation-Job-Token": "wrong-secret"},
+    )
+    assert response.status_code == 403
+    settings.automation_job_token = ""
+
+
+def test_scheduled_automation_runs_with_configured_secret():
+    settings.automation_job_token = "a-long-test-only-secret"
+    response = client.post(
+        "/api/v1/automation/run",
+        headers={"X-Automation-Job-Token": "a-long-test-only-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["created_notifications"] == {
+        "due_soon": 0, "overdue": 0, "blocked": 0
+    }
+    assert response.json()["delivery"] == "in_app_only"
+    settings.automation_job_token = ""
+
+
+def test_notification_inbox_requires_authentication():
+    response = client.get("/api/v1/automation/notifications")
+    assert response.status_code == 401
