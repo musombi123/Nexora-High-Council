@@ -1,21 +1,38 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import models  # noqa: F401 — register ORM tables before metadata initialisation.
+from app.db import Base, engine
 from app.domain.seats import applicant_can_apply_for_seat, list_seats
+from app.routes.auth import router as auth_router
+from app.settings import settings
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Bootstrap schema for the initial deployment. Replace with Alembic migrations
+    # before production schema evolution; create_all never alters existing tables.
+    Base.metadata.create_all(bind=engine)
+    yield
+
 
 app = FastAPI(
     title="Nexora Systems — High Council API",
-    version="0.1.0",
+    version="0.2.0",
     description="Private organisational governance API for Nexora Systems.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Content-Type"],
 )
+app.include_router(auth_router)
 
 
 @app.get("/health", tags=["operations"])
@@ -30,9 +47,9 @@ async def get_council_seats() -> dict[str, object]:
 
 @app.get("/api/v1/eligibility/{seat_number}", tags=["membership"])
 async def check_seat_eligibility(seat_number: int, has_desktop: bool) -> dict[str, object]:
-    allowed = applicant_can_apply_for_seat(has_desktop, seat_number)
     if seat_number not in range(1, 7):
         raise HTTPException(status_code=404, detail="Council seat not found")
+    allowed = applicant_can_apply_for_seat(has_desktop, seat_number)
     return {
         "seat_number": seat_number,
         "has_desktop": has_desktop,
