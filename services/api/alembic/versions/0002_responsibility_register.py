@@ -13,7 +13,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    inspector = sa.inspect(op.get_bind())
+    if not inspector.has_table("responsibility_records"):
+        op.create_table(
         "responsibility_records",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("reference", sa.String(length=80), nullable=False),
@@ -48,7 +50,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("reference", "version", name="uq_responsibility_reference_version"),
     )
-    for name, columns in [
+        for name, columns in [
         ("ix_responsibility_records_reference", ["reference"]),
         ("ix_responsibility_records_status", ["status"]),
         ("ix_responsibility_records_parent_seat_slug", ["parent_seat_slug"]),
