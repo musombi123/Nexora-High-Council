@@ -1204,7 +1204,8 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
     <p className="review-intro">Every active obligation has one accountable owner, a responsible assignee, an independent reviewer, explicit acceptance criteria and an authority reference. A responsibility does not grant office or system permissions.</p>
     {!isChair && <form className="report-form responsibility-proposal" onSubmit={propose}>
       <h3>Propose a contributor responsibility</h3>
-      <p className="form-hint">This form proposes a Level 5 scoped contribution with you as owner and assignee. Enter the reviewer’s account ID and the approved participation/sponsorship reference.</p>
+      <p className="form-hint">This form proposes a Level 5 scoped contribution with you as owner and assignee. Select your approved participation record and enter an independent reviewer’s account ID.</p>
+      {participationOptions.length === 0 && <p className="form-hint">You need an active, non-observer participation record before proposing a contributor responsibility.</p>}
       <div className="form-grid">
         <label>Reference<input required minLength={4} maxLength={80} value={draft.reference} onChange={e => setDraft(v => ({ ...v, reference: e.target.value }))} placeholder="NEX-CONTRIB-001" /></label>
         <label>Reviewer account ID<input required type="number" min="1" value={draft.reviewer_user_id} onChange={e => setDraft(v => ({ ...v, reviewer_user_id: e.target.value }))} /></label>
@@ -1217,7 +1218,7 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
         <label className="full-field">Acceptance criteria<textarea required minLength={20} value={draft.acceptance_criteria} onChange={e => setDraft(v => ({ ...v, acceptance_criteria: e.target.value }))} /></label>
         <label className="full-field">Authority boundaries<textarea required minLength={20} value={draft.authority_boundaries} onChange={e => setDraft(v => ({ ...v, authority_boundaries: e.target.value }))} placeholder="State what this responsibility does not authorise." /></label>
       </div>
-      <button className="primary-action" disabled={busy !== null}>Submit responsibility proposal</button>
+      <button className="primary-action" disabled={busy !== null || participationOptions.length === 0}>Submit responsibility proposal</button>
     </form>}
     {loading ? <div className="loading-state"><RefreshCw size={16} /> Loading responsibility register…</div> : items.length ? <div className="responsibility-list">
       {items.map(item => <article className="responsibility-item" key={item.id}>
