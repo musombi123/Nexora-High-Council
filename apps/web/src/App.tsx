@@ -228,7 +228,7 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
         setMySpecialistAppointments(mine.appointments);
       }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load the specialist-seat register."); }
-  }, [isChair]);
+  }, [isChair, userId]);
 
   useEffect(() => { load(); }, [load]);
 
