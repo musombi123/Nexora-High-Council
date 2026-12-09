@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect
 
 from app import models  # noqa: F401 — register ORM tables before metadata initialisation.
@@ -47,7 +49,7 @@ app.include_router(automation_router)
 
 @app.get("/health", tags=["operations"])
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "nexora-high-council-api"}
+    return {"status": "ok", "service": "nexora-high-council"}
 
 
 @app.get("/api/v1/seats", tags=["council"])
@@ -66,3 +68,11 @@ async def check_seat_eligibility(seat_number: int, has_desktop: bool) -> dict[st
         "eligible": allowed,
         "reason": None if allowed else "A laptop or desktop is required for this technical seat.",
     }
+
+
+# The production container includes the compiled React/Vite application here.
+# Keeping this conditional lets API-only unit tests import the app without a
+# frontend build, while the deployed image serves UI and API from one origin.
+web_dist = Path(__file__).resolve().parent / "static"
+if web_dist.is_dir() and (web_dist / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
