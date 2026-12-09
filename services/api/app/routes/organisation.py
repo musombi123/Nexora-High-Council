@@ -108,6 +108,33 @@ def my_organisational_units(
     return {"units": [_unit_payload(item) for item in rows]}
 
 
+@router.get("/units/{unit_id}/events")
+def organisational_unit_events(
+    unit_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    item = db.get(OrganisationalUnit, unit_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Organisational unit not found.")
+    chair = db.get(ChairpersonAuthority, 1)
+    is_chair = bool(chair and chair.user_id == user.id)
+    is_participant = db.scalar(select(ParticipationRecord.id).where(
+        ParticipationRecord.scope_reference == item.reference,
+        ParticipationRecord.user_id == user.id,
+        ParticipationRecord.status == "active",
+    )) is not None
+    if not is_chair and item.accountable_lead_user_id != user.id and not is_participant:
+        raise HTTPException(status_code=404, detail="Organisational unit not found.")
+    rows = db.scalars(select(OrganisationalUnitEvent).where(
+        OrganisationalUnitEvent.unit_id == item.id,
+    ).order_by(OrganisationalUnitEvent.created_at.asc(), OrganisationalUnitEvent.id.asc())).all()
+    return {"events": [{
+        "id": row.id, "actor_user_id": row.actor_user_id, "event_type": row.event_type,
+        "event_payload": json.loads(row.event_payload), "created_at": row.created_at.isoformat(),
+    } for row in rows]}
+
+
 @router.post("/units", status_code=status.HTTP_201_CREATED)
 def propose_organisational_unit(
     payload: OrganisationalUnitCreate,
@@ -239,6 +266,27 @@ def my_participation_records(
         ParticipationRecord.sponsor_user_id == user.id,
     )).order_by(ParticipationRecord.created_at.desc()).limit(500)).all()
     return {"participations": [_participation_payload(item) for item in rows]}
+
+
+@router.get("/participations/{participation_id}/events")
+def participation_events(
+    participation_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    item = db.get(ParticipationRecord, participation_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Participation record not found.")
+    chair = db.get(ChairpersonAuthority, 1)
+    if user.id not in {item.user_id, item.sponsor_user_id} and not (chair and chair.user_id == user.id):
+        raise HTTPException(status_code=404, detail="Participation record not found.")
+    rows = db.scalars(select(ParticipationEvent).where(
+        ParticipationEvent.participation_id == item.id,
+    ).order_by(ParticipationEvent.created_at.asc(), ParticipationEvent.id.asc())).all()
+    return {"events": [{
+        "id": row.id, "actor_user_id": row.actor_user_id, "event_type": row.event_type,
+        "event_payload": json.loads(row.event_payload), "created_at": row.created_at.isoformat(),
+    } for row in rows]}
 
 
 @router.post("/participations", status_code=status.HTTP_201_CREATED)
