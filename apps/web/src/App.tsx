@@ -351,7 +351,7 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
   const selected = activeSeats.find(item => String(item.id) === targetId);
   const mergeTargets = activeSeats.filter(item => selected && item.id !== selected.id && item.parent_seat_slug === selected.parent_seat_slug);
   const parentName = (slug: string) => seats.find(item => item.slug === slug)?.name || slug;
-  return <section className="panel-card specialist-governance">
+  return <section className="panel-card specialist-governance" id="specialist-register">
     <div className="panel-title"><div><div className="eyebrow">LEVEL 3 · DYNAMIC ORGANISATIONAL REGISTER</div><h2>Specialist seats</h2></div><Users size={20} /></div>
     <p className="review-intro">Specialist seats sit beneath one of the six protected permanent seats. Proposals do not change the active structure until the Chair records a central decision.</p>
     <div className="specialist-active-list">
@@ -577,7 +577,7 @@ function WorkAllocationPanel({ isChair }: { isChair: boolean }) {
 
   const availableMandates = mandates.filter(item => item.status === "active" && (!seatId || item.specialist_seat_id === Number(seatId)));
   const availableAppointees = appointees.filter(item => item.status === "active" && (!seatId || item.specialist_seat_id === Number(seatId)));
-  return <section className="panel-card specialist-governance">
+  return <section className="panel-card specialist-governance" id="work-allocation">
     <div className="panel-title"><div><div className="eyebrow">OPERATIONAL DELIVERY</div><h2>Specialist work allocation</h2></div><ClipboardList size={20} /></div>
     <p className="review-intro">Every assignment is tied to an approved mandate version and an active specialist appointment. Work updates are auditable; submission is not acceptance.</p>
     {isChair && <div className="specialist-form-block">
