@@ -93,6 +93,12 @@ def _date_expired(value: datetime) -> bool:
     return value <= datetime.now(timezone.utc)
 
 
+def _date_not_started(value: datetime) -> bool:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value > datetime.now(timezone.utc)
+
+
 def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: User) -> None:
     level = item.organisational_level
     if level == 1:
@@ -128,7 +134,7 @@ def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: Use
             OrganisationalUnit.reference == item.scope_reference,
             OrganisationalUnit.status == "active",
         ))
-        if unit is None or (unit.ends_at and _date_expired(unit.ends_at)):
+        if unit is None or _date_not_started(unit.starts_at) or (unit.ends_at and _date_expired(unit.ends_at)):
             raise HTTPException(status_code=409, detail="The referenced Level 4 organisational unit must be active and within its approved dates.")
         if unit.unit_type != item.responsibility_class or unit.accountable_lead_user_id != item.accountable_owner_user_id:
             raise HTTPException(status_code=409, detail="The responsibility class and accountable owner must match the active Level 4 unit register.")
@@ -147,7 +153,7 @@ def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: Use
             ParticipationRecord.reference == item.scope_reference,
             ParticipationRecord.status == "active",
         ))
-        if participation is None or (participation.ends_at and _date_expired(participation.ends_at)):
+        if participation is None or _date_not_started(participation.starts_at) or (participation.ends_at and _date_expired(participation.ends_at)):
             raise HTTPException(status_code=409, detail="The referenced Level 5 participation record must be active and within its approved dates.")
         if participation.user_id != item.assignee_user_id or participation.sponsor_user_id != item.accountable_owner_user_id or participation.relationship_type == "observer":
             raise HTTPException(status_code=409, detail="The Level 5 assignee, accountable sponsor and participation record must match; observers cannot receive delivery assignments.")
