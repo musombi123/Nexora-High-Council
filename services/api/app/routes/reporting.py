@@ -13,7 +13,7 @@ from app.domain.seats import COUNCIL_SEATS
 from app.models import (
     CouncilBrief, CouncilReport, CouncilReportReviewEvent, MessageOutbox,
     CouncilReportingCycle, CouncilReportingCycleEvent, SeatAppointment,
-    SpecialistWorkAssignment, User,
+    SpecialistWorkAssignment, ResponsibilityRecord, User,
 )
 from app.routes.auth import get_current_user
 from app.schemas import (CouncilBriefRequest, CouncilReportCreate, CouncilReportReviewRequest, CouncilReportingCycleCreate, CouncilReportingCycleClose)
@@ -141,6 +141,31 @@ def prepare_council_brief(payload: CouncilBriefRequest, db: Session = Depends(ge
         "evidence_reference": item.evidence_reference, "review_status": item.review_status,
     } for item in reports]
     body = build_council_brief(rows, payload.period_label)
+
+    # Responsibilities have no reporting-cycle foreign key yet. Include a clearly
+    # labelled point-in-time register snapshot rather than falsely attributing them
+    # to the selected report cycle.
+    snapshot_at = datetime.now(timezone.utc)
+    open_statuses = ("assigned", "accepted", "in_progress", "blocked", "changes_requested", "submitted")
+    active_responsibilities = db.scalars(select(ResponsibilityRecord).where(
+        ResponsibilityRecord.status.in_(open_statuses)
+    )).all()
+    snapshot = {
+        "open": len(active_responsibilities),
+        "overdue": sum(1 for item in active_responsibilities if item.due_at and item.due_at.replace(
+            tzinfo=timezone.utc) <= snapshot_at and item.status != "blocked"),
+        "blocked": sum(1 for item in active_responsibilities if item.status == "blocked"),
+        "submitted_awaiting_review": sum(1 for item in active_responsibilities if item.status == "submitted"),
+    }
+    body += "\\n\\nCURRENT RESPONSIBILITY REGISTER SNAPSHOT"
+    body += f"\\nSnapshot time: {snapshot_at.isoformat()}"
+    body += "\\nThis is a point-in-time count of the full active register, not a count restricted to the selected reporting cycle."
+    body += f"\\n- Open responsibilities: {snapshot['open']}"
+    body += f"\\n- Overdue responsibilities: {snapshot['overdue']}"
+    body += f"\\n- Blocked responsibilities: {snapshot['blocked']}"
+    body += f"\\n- Submitted and awaiting independent review: {snapshot['submitted_awaiting_review']}"
+    body += "\\nThese counts reflect recorded statuses and dates. They do not establish misconduct or independently verify evidence."
+
     reference = f"NXC-{uuid4().hex[:12].upper()}"
     brief = CouncilBrief(
         brief_reference=reference, reporting_period=payload.period_label,
