@@ -1622,3 +1622,107 @@ def _login_as(email):
         "password": "A-long-test-password-123!",
     })
     assert response.status_code == 200, response.text
+
+
+def test_level_four_and_five_responsibility_approval_uses_active_unit_and_participation_registers(monkeypatch):
+    _create_chair(monkeypatch)
+    lead_id = _create_responsibility_user("Branch Lead", "branch-lead@example.com")
+    contributor_id = _create_responsibility_user("Branch Contributor", "branch-contributor@example.com")
+    reviewer_id = _create_responsibility_user("Branch Reviewer", "branch-reviewer@example.com")
+    client.post("/api/v1/auth/logout")
+    _login_as("review-chair@example.com")
+
+    unit = client.post("/api/v1/organisation/units", json={
+        "reference": "NEX-BRANCH-001",
+        "unit_type": "branch",
+        "name": "Approved Research Branch",
+        "purpose": "Coordinate a defined branch capability and its approved work.",
+        "scope_description": "A bounded branch scope recorded centrally for accountable delivery.",
+        "accountable_lead_user_id": lead_id,
+        "starts_at": "2026-12-01T00:00:00Z",
+    })
+    assert unit.status_code == 201, unit.text
+    unit_id = unit.json()["unit"]["id"]
+    assert client.post(f"/api/v1/organisation/units/{unit_id}/approve", json={
+        "note": "The branch scope and accountable lead have been centrally reviewed.",
+    }).status_code == 200
+
+    participation = client.post("/api/v1/organisation/participations", json={
+        "reference": "NEX-PARTICIPANT-001",
+        "user_id": contributor_id,
+        "relationship_type": "researcher",
+        "sponsor_user_id": lead_id,
+        "scope_reference": "NEX-BRANCH-001",
+        "purpose": "Contribute research deliverables within the approved branch scope.",
+        "access_scope": "Only the named project workspace and evidence submitted for this responsibility.",
+        "starts_at": "2026-12-01T00:00:00Z",
+    })
+    assert participation.status_code == 201, participation.text
+    participation_id = participation.json()["participation"]["id"]
+    assert client.post(f"/api/v1/organisation/participations/{participation_id}/approve", json={
+        "note": "Research participation and its limited scope are approved.",
+    }).status_code == 200
+
+    level_four = _responsibility_payload(
+        lead_id, contributor_id, reviewer_id,
+        reference="NEX-BRANCH-DELIVERY-001",
+        organisational_level=4,
+        responsibility_class="branch",
+        scope_reference="NEX-BRANCH-001",
+    )
+    created_four = client.post("/api/v1/responsibilities", json=level_four)
+    assert created_four.status_code == 201, created_four.text
+    four_id = created_four.json()["responsibility"]["id"]
+    approved_four = client.post(f"/api/v1/responsibilities/{four_id}/approve")
+    assert approved_four.status_code == 200, approved_four.text
+
+    level_five = _responsibility_payload(
+        lead_id, contributor_id, reviewer_id,
+        reference="NEX-CONTRIBUTOR-DELIVERY-001",
+        organisational_level=5,
+        responsibility_class="contributor",
+        scope_reference="NEX-PARTICIPANT-001",
+    )
+    created_five = client.post("/api/v1/responsibilities", json=level_five)
+    assert created_five.status_code == 201, created_five.text
+    five_id = created_five.json()["responsibility"]["id"]
+    approved_five = client.post(f"/api/v1/responsibilities/{five_id}/approve")
+    assert approved_five.status_code == 200, approved_five.text
+
+
+def test_observer_participation_cannot_be_used_for_a_delivery_assignment(monkeypatch):
+    _create_chair(monkeypatch)
+    sponsor_id = _create_responsibility_user("Observer Sponsor", "observer-sponsor@example.com")
+    observer_id = _create_responsibility_user("Council Observer", "observer@example.com")
+    reviewer_id = _create_responsibility_user("Observer Reviewer", "observer-reviewer@example.com")
+    client.post("/api/v1/auth/logout")
+    _login_as("review-chair@example.com")
+
+    observer = client.post("/api/v1/organisation/participations", json={
+        "reference": "NEX-OBSERVER-001",
+        "user_id": observer_id,
+        "relationship_type": "observer",
+        "sponsor_user_id": sponsor_id,
+        "purpose": "Observe approved public progress summaries without delivery duties.",
+        "access_scope": "Read-only access to expressly shared summaries; no private evidence or task authority.",
+        "starts_at": "2026-12-01T00:00:00Z",
+    })
+    assert observer.status_code == 201, observer.text
+    observer_id_record = observer.json()["participation"]["id"]
+    assert client.post(f"/api/v1/organisation/participations/{observer_id_record}/approve", json={
+        "note": "Observer participation is approved with the stated restricted scope.",
+    }).status_code == 200
+
+    data = _responsibility_payload(
+        sponsor_id, observer_id, reviewer_id,
+        reference="NEX-OBSERVER-TASK-001",
+        organisational_level=5,
+        responsibility_class="contributor",
+        scope_reference="NEX-OBSERVER-001",
+    )
+    created = client.post("/api/v1/responsibilities", json=data)
+    assert created.status_code == 201, created.text
+    responsibility_id = created.json()["responsibility"]["id"]
+    denied = client.post(f"/api/v1/responsibilities/{responsibility_id}/approve")
+    assert denied.status_code == 409
+    assert "observers cannot receive" in denied.json()["detail"]
