@@ -538,3 +538,109 @@ class ResponsibilityReassignment(BaseModel):
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful reason for reassignment.")
         return cleaned
+
+
+class OrganisationalUnitCreate(BaseModel):
+    reference: str = Field(min_length=4, max_length=80)
+    unit_type: str
+    name: str = Field(min_length=3, max_length=160)
+    purpose: str = Field(min_length=20, max_length=3000)
+    scope_description: str = Field(min_length=20, max_length=4000)
+    parent_reference: str | None = Field(default=None, max_length=80)
+    parent_seat_slug: str | None = Field(default=None, max_length=64)
+    accountable_lead_user_id: int = Field(gt=0)
+    starts_at: datetime
+    review_at: datetime | None = None
+    ends_at: datetime | None = None
+
+    @field_validator("reference")
+    @classmethod
+    def clean_unit_reference(cls, value: str) -> str:
+        import re
+        cleaned = value.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)*", cleaned):
+            raise ValueError("Use a stable uppercase reference containing letters, numbers and hyphens.")
+        return cleaned
+
+    @field_validator("unit_type")
+    @classmethod
+    def valid_unit_type(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"branch", "unit", "project"}:
+            raise ValueError("Unit type must be branch, unit or project.")
+        return cleaned
+
+    @field_validator("name", "purpose", "scope_description")
+    @classmethod
+    def clean_unit_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Organisational unit fields cannot be blank.")
+        return cleaned
+
+    @field_validator("starts_at", "review_at", "ends_at")
+    @classmethod
+    def unit_dates_require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("Organisational unit dates must include a timezone offset.")
+        return value
+
+
+class ParticipationRecordCreate(BaseModel):
+    reference: str = Field(min_length=4, max_length=80)
+    user_id: int = Field(gt=0)
+    relationship_type: str
+    sponsor_user_id: int = Field(gt=0)
+    scope_reference: str | None = Field(default=None, max_length=80)
+    purpose: str = Field(min_length=20, max_length=3000)
+    access_scope: str = Field(min_length=10, max_length=2000)
+    starts_at: datetime
+    ends_at: datetime | None = None
+
+    @field_validator("reference")
+    @classmethod
+    def clean_participation_reference(cls, value: str) -> str:
+        import re
+        cleaned = value.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)*", cleaned):
+            raise ValueError("Use a stable uppercase reference containing letters, numbers and hyphens.")
+        return cleaned
+
+    @field_validator("relationship_type")
+    @classmethod
+    def valid_relationship_type(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        allowed = {
+            "member", "professional_contributor", "volunteer", "researcher",
+            "student_trainee", "external_specialist_partner", "observer",
+        }
+        if cleaned not in allowed:
+            raise ValueError("Unsupported participation relationship type.")
+        return cleaned
+
+    @field_validator("purpose", "access_scope")
+    @classmethod
+    def clean_participation_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Participation purpose and access scope cannot be blank.")
+        return cleaned
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def participation_dates_require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("Participation dates must include a timezone offset.")
+        return value
+
+
+class OrganisationalRegisterDecision(BaseModel):
+    note: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("note")
+    @classmethod
+    def clean_register_decision_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful decision or lifecycle note.")
+        return cleaned
