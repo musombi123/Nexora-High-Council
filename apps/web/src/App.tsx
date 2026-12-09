@@ -228,7 +228,7 @@ function SpecialistSeatGovernance({ isChair, seats }: { isChair: boolean; seats:
         setMySpecialistAppointments(mine.appointments);
       }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load the specialist-seat register."); }
-  }, [isChair, userId]);
+  }, [isChair]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -1164,7 +1164,7 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not load responsibilities.");
     } finally { setLoading(false); }
-  }, [isChair]);
+  }, [isChair, userId]);
 
   useEffect(() => { load(); }, [load]);
 
