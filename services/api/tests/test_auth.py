@@ -1617,7 +1617,10 @@ def test_chair_reassignment_creates_new_version_and_requires_new_assignee_accept
     _create_active_participation("NEX-PARTICIPATION-FIRST", first_assignee, first_owner)
     _create_active_participation("NEX-PARTICIPATION-SECOND", second_assignee, second_owner)
 
-    created = client.post("/api/v1/responsibilities", json=_responsibility_payload(first_owner, first_assignee, first_reviewer))
+    created = client.post("/api/v1/responsibilities", json=_responsibility_payload(
+        first_owner, first_assignee, first_reviewer,
+        scope_reference="NEX-PARTICIPATION-FIRST",
+    ))
     assert created.status_code == 201, created.text
     responsibility_id = created.json()["responsibility"]["id"]
     assert client.post(f"/api/v1/responsibilities/{responsibility_id}/approve").status_code == 200
@@ -1625,12 +1628,14 @@ def test_chair_reassignment_creates_new_version_and_requires_new_assignee_accept
         "accountable_owner_user_id": second_owner,
         "assignee_user_id": second_assignee,
         "reviewer_user_id": second_reviewer,
+        "scope_reference": "NEX-PARTICIPATION-SECOND",
         "reason": "The original assignee is no longer available for this agreed delivery.",
     })
     assert reassigned.status_code == 200, reassigned.text
     item = reassigned.json()["responsibility"]
     assert item["version"] == 2
     assert item["assignee_user_id"] == second_assignee
+    assert item["scope_reference"] == "NEX-PARTICIPATION-SECOND"
     assert item["status"] == "assigned"
 
     client.post("/api/v1/auth/logout")
