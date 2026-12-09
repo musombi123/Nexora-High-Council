@@ -11,6 +11,8 @@ from app.domain.authority import require_chairperson
 from app.domain.seats import COUNCIL_SEATS
 from app.models import (
     ChairpersonAuthority,
+    OrganisationalUnit,
+    ParticipationRecord,
     ResponsibilityEvent,
     ResponsibilityRecord,
     SeatAppointment,
@@ -85,6 +87,12 @@ def _require_user_ids(db: Session, owner_id: int, assignee_id: int, reviewer_id:
         raise HTTPException(status_code=422, detail="Every named owner, assignee and reviewer must have an existing account.")
 
 
+def _date_expired(value: datetime) -> bool:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value <= datetime.now(timezone.utc)
+
+
 def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: User) -> None:
     level = item.organisational_level
     if level == 1:
@@ -116,9 +124,33 @@ def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: Use
     elif level == 4:
         if item.responsibility_class not in {"branch", "unit", "project"} or not item.scope_reference:
             raise HTTPException(status_code=409, detail="Level 4 responsibilities require a branch, unit or project class and its approved register reference.")
+        unit = db.scalar(select(OrganisationalUnit).where(
+            OrganisationalUnit.reference == item.scope_reference,
+            OrganisationalUnit.status == "active",
+        ))
+        if unit is None or (unit.ends_at and _date_expired(unit.ends_at)):
+            raise HTTPException(status_code=409, detail="The referenced Level 4 organisational unit must be active and within its approved dates.")
+        if unit.unit_type != item.responsibility_class or unit.accountable_lead_user_id != item.accountable_owner_user_id:
+            raise HTTPException(status_code=409, detail="The responsibility class and accountable owner must match the active Level 4 unit register.")
+        if item.assignee_user_id != unit.accountable_lead_user_id:
+            participation = db.scalar(select(ParticipationRecord).where(
+                ParticipationRecord.user_id == item.assignee_user_id,
+                ParticipationRecord.scope_reference == unit.reference,
+                ParticipationRecord.status == "active",
+            ))
+            if participation is None or participation.relationship_type == "observer" or (participation.ends_at and _date_expired(participation.ends_at)):
+                raise HTTPException(status_code=409, detail="A Level 4 assignee must be the unit lead or an active non-observer participant in that unit.")
     elif level == 5:
         if item.responsibility_class != "contributor" or not item.scope_reference:
             raise HTTPException(status_code=409, detail="Level 5 responsibilities require contributor classification and a recorded participation/sponsorship reference.")
+        participation = db.scalar(select(ParticipationRecord).where(
+            ParticipationRecord.reference == item.scope_reference,
+            ParticipationRecord.status == "active",
+        ))
+        if participation is None or (participation.ends_at and _date_expired(participation.ends_at)):
+            raise HTTPException(status_code=409, detail="The referenced Level 5 participation record must be active and within its approved dates.")
+        if participation.user_id != item.assignee_user_id or participation.sponsor_user_id != item.accountable_owner_user_id or participation.relationship_type == "observer":
+            raise HTTPException(status_code=409, detail="The Level 5 assignee, accountable sponsor and participation record must match; observers cannot receive delivery assignments.")
     else:
         raise HTTPException(status_code=422, detail="Organisational level must be between 1 and 5.")
 
