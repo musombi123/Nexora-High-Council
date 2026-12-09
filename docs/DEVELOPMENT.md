@@ -13,10 +13,11 @@ cd services/api
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-The API creates missing tables on startup for this early phase. This is not a migration strategy: add and apply Alembic migrations before evolving a deployed schema.
+The API refuses to start when the Alembic version table is missing. Do not use SQLAlchemy `create_all` as a production migration strategy.
 
 ## Authentication API
 
@@ -27,7 +28,7 @@ The API creates missing tables on startup for this early phase. This is not a mi
 
 Signup always assigns applicant status and standing. It cannot appoint a Chair or grant a Council seat. The browser stores the session only in an HttpOnly cookie; frontend requests must use credentials.
 
-For local development, SQLite is used automatically. Set `DATABASE_URL=postgresql+psycopg://...` for PostgreSQL. Set `COOKIE_SECURE=true` only when serving over HTTPS. Set `ALLOWED_ORIGINS` to comma-separated exact origins.
+For local development, SQLite is used automatically. Set `DATABASE_URL=postgresql+psycopg://...` for PostgreSQL. Set `COOKIE_SECURE=true` when serving over HTTPS. Set `ALLOWED_ORIGINS` to comma-separated exact origins. When deploying the static frontend separately, set `VITE_API_BASE_URL` to the API origin at frontend build time.
 
 ## Web
 
@@ -41,4 +42,4 @@ The Vite development server proxies `/api` to the local API.
 
 ## Security work still required before public launch
 
-Email verification, password reset, login throttling, CSRF strategy for cross-site deployments, privileged 2FA, Chair bootstrap/invitation, Alembic migrations, audit events, and production secret management.
+Email verification, password reset, login throttling, a complete CSRF defence, privileged 2FA, and production secret management remain required before broad public onboarding. Alembic migrations and the one-time Chair bootstrap flow are implemented.

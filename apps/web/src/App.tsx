@@ -21,8 +21,10 @@ type WorkSeat = { id: number; code: string; name: string; parent_seat_slug: stri
 type WorkAppointee = { specialist_seat_id: number; user_id: number; member_name: string; member_email: string; status: string };
 type ReportingCycle = { id: number; cycle_reference: string; period_label: string; starts_at: string; ends_at: string; status: string; live_metrics?: Record<string, number>; closure_snapshot?: { metrics: Record<string, number>; closure_note: string; interpretation: string } | null };
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     credentials: "include",
     headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers },
