@@ -256,6 +256,67 @@ def approve_responsibility(
     return {"responsibility": _payload(item), "message": "Responsibility approved and assigned. This record grants no office, financial, disciplinary or system permission."}
 
 
+
+@router.post("/{responsibility_id}/reassign")
+def reassign_responsibility(
+    responsibility_id: int,
+    payload: ResponsibilityReassignment,
+    db: Session = Depends(get_db),
+    chair: User = Depends(require_chairperson),
+) -> dict[str, object]:
+    item = db.get(ResponsibilityRecord, responsibility_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Responsibility not found.")
+    if item.status not in {"assigned", "accepted", "in_progress", "blocked", "changes_requested"}:
+        raise HTTPException(status_code=409, detail="Only an open responsibility can be reassigned.")
+    _require_user_ids(
+        db,
+        payload.accountable_owner_user_id,
+        payload.assignee_user_id,
+        payload.reviewer_user_id,
+    )
+    before = {
+        "version": item.version,
+        "accountable_owner_user_id": item.accountable_owner_user_id,
+        "assignee_user_id": item.assignee_user_id,
+        "reviewer_user_id": item.reviewer_user_id,
+        "status": item.status,
+    }
+    item.accountable_owner_user_id = payload.accountable_owner_user_id
+    item.assignee_user_id = payload.assignee_user_id
+    item.reviewer_user_id = payload.reviewer_user_id
+    _validate_approval_basis(db, item, chair)
+    item.version += 1
+    item.status = "assigned"
+    item.approved_by_user_id = chair.id
+    item.decided_by_user_id = chair.id
+    item.decided_at = datetime.now(timezone.utc)
+    item.decision_note = payload.reason
+    item.progress_note = ""
+    item.submission_note = ""
+    item.evidence_references = "[]"
+    item.updated_at = datetime.now(timezone.utc)
+    _event(db, item, chair, "reassigned", {
+        "before": before,
+        "after": {
+            "version": item.version,
+            "accountable_owner_user_id": item.accountable_owner_user_id,
+            "assignee_user_id": item.assignee_user_id,
+            "reviewer_user_id": item.reviewer_user_id,
+            "status": item.status,
+        },
+        "reason": payload.reason,
+        "new_assignee_must_accept": True,
+    })
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="The responsibility version could not be recorded. Refresh and review the register.") from None
+    db.refresh(item)
+    return {"responsibility": _payload(item), "message": "Reassignment recorded as a new version. The new assignee must accept it."}
+
+
 @router.post("/{responsibility_id}/accept")
 def accept_responsibility(
     responsibility_id: int,
