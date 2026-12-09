@@ -28,6 +28,18 @@ router = APIRouter(prefix="/api/v1/organisation", tags=["organisation-register"]
 SEAT_SLUGS = {seat.slug for seat in COUNCIL_SEATS}
 
 
+def _date_expired(value: datetime) -> bool:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value <= datetime.now(timezone.utc)
+
+
+def _date_not_started(value: datetime) -> bool:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value > datetime.now(timezone.utc)
+
+
 def _unit_payload(item: OrganisationalUnit) -> dict[str, object]:
     return {
         "id": item.id, "reference": item.reference, "unit_type": item.unit_type,
@@ -159,6 +171,8 @@ def approve_organisational_unit(
         ))
         if parent is None:
             raise HTTPException(status_code=409, detail="The proposed parent unit is no longer active.")
+    if _date_not_started(item.starts_at) or (item.ends_at and _date_expired(item.ends_at)):
+        raise HTTPException(status_code=409, detail="The organisational unit is outside its approved effective dates.")
     item.status = "active"
     item.approved_by_user_id = chair.id
     item.decision_note = payload.note
@@ -187,6 +201,8 @@ def change_unit_lifecycle(
     allowed = {"suspend": {"active"}, "close": {"active", "suspended"}, "reactivate": {"suspended"}}
     if item.status not in allowed[action]:
         raise HTTPException(status_code=409, detail=f"Cannot {action} an organisational unit in its current state.")
+    if action == "reactivate" and (_date_not_started(item.starts_at) or (item.ends_at and _date_expired(item.ends_at))):
+        raise HTTPException(status_code=409, detail="The organisational unit is outside its approved effective dates.")
     if action == "reactivate" and item.parent_reference:
         parent = db.scalar(select(OrganisationalUnit).where(
             OrganisationalUnit.reference == item.parent_reference,
@@ -284,6 +300,8 @@ def approve_participation(
         ))
         if unit is None:
             raise HTTPException(status_code=409, detail="Participation scope must still be an active organisational unit.")
+    if _date_not_started(item.starts_at) or (item.ends_at and _date_expired(item.ends_at)):
+        raise HTTPException(status_code=409, detail="The participation record is outside its approved effective dates.")
     item.status = "active"
     item.approved_by_user_id = chair.id
     item.decision_note = payload.note
@@ -312,6 +330,8 @@ def change_participation_lifecycle(
     allowed = {"suspend": {"active"}, "end": {"active", "suspended"}, "reactivate": {"suspended"}}
     if item.status not in allowed[action]:
         raise HTTPException(status_code=409, detail=f"Cannot {action} a participation record in its current state.")
+    if action == "reactivate" and (_date_not_started(item.starts_at) or (item.ends_at and _date_expired(item.ends_at))):
+        raise HTTPException(status_code=409, detail="The participation record is outside its approved effective dates.")
     if action == "reactivate" and item.scope_reference:
         unit = db.scalar(select(OrganisationalUnit).where(
             OrganisationalUnit.reference == item.scope_reference,
