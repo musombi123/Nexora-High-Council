@@ -16,6 +16,7 @@ from app.routes.organisation import router as organisation_router
 from app.routes.reporting import router as reporting_router
 from app.routes.responsibilities import router as responsibilities_router
 from app.routes.work import router as work_router
+from app.routes.foundry_integration import router as foundry_integration_router
 from app.settings import settings
 
 
@@ -48,6 +49,7 @@ app.include_router(organisation_router)
 app.include_router(reporting_router)
 app.include_router(responsibilities_router)
 app.include_router(work_router)
+app.include_router(foundry_integration_router)
 app.include_router(automation_router)
 
 
