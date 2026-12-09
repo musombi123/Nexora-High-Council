@@ -12,7 +12,9 @@ from app.domain.seats import applicant_can_apply_for_seat, list_seats
 from app.routes.auth import router as auth_router
 from app.routes.automation import router as automation_router
 from app.routes.governance import router as governance_router
+from app.routes.organisation import router as organisation_router
 from app.routes.reporting import router as reporting_router
+from app.routes.responsibilities import router as responsibilities_router
 from app.routes.work import router as work_router
 from app.settings import settings
 
@@ -42,7 +44,9 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(governance_router)
+app.include_router(organisation_router)
 app.include_router(reporting_router)
+app.include_router(responsibilities_router)
 app.include_router(work_router)
 app.include_router(automation_router)
 

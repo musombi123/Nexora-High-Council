@@ -291,3 +291,77 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
  .member-summary-card strong{font-size:14px}
  .member-standing{align-self:flex-start}
 }
+
+
+/* Responsibility register */
+.responsibility-panel{scroll-margin-top:24px}
+.responsibility-proposal{margin:18px 0;padding:18px;border:1px solid #344353;border-radius:10px;background:#101923}
+.responsibility-proposal h3{font-size:14px;margin:0 0 7px}
+.responsibility-proposal .form-hint{font-size:10px;line-height:1.65;color:#93a3b3;margin:0 0 14px}
+.responsibility-proposal .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.responsibility-proposal label{display:grid;gap:6px;color:#aebac6;font-size:10px}
+.responsibility-proposal input,.responsibility-proposal textarea,.responsibility-update textarea,.responsibility-update input{width:100%;border:1px solid #344353;border-radius:7px;background:#0c141d;color:#e7edf3;padding:10px;font:inherit;font-size:11px;min-width:0}
+.responsibility-proposal textarea{min-height:72px;resize:vertical}
+.responsibility-proposal .full-field{grid-column:1/-1}
+.responsibility-proposal .primary-action{margin-top:13px}
+.responsibility-list{display:grid;gap:12px;margin-top:15px}
+.responsibility-item{padding:16px;border:1px solid #2d3c4b;border-radius:10px;background:#111a24;display:grid;gap:11px}
+.responsibility-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.responsibility-ref{font-size:9px;color:#d5b476;letter-spacing:1px}
+.responsibility-item h3{font-size:14px;margin:5px 0 0}
+.responsibility-item>p{font-size:10px;color:#9eacba;line-height:1.65;margin:0}
+.responsibility-status{white-space:nowrap;border:1px solid #3b4b5b;border-radius:20px;padding:5px 9px;color:#bdc9d5;font-size:9px;text-transform:uppercase;letter-spacing:.5px}
+.responsibility-status.status-proposed,.responsibility-status.status-changes_requested{border-color:#77613e;color:#e0c18a}
+.responsibility-status.status-accepted_complete{border-color:#3b684b;color:#a8d5b3}
+.responsibility-meta{display:flex;flex-wrap:wrap;gap:7px}
+.responsibility-meta span{font-size:9px;color:#91a1b1;padding:5px 7px;border-radius:5px;background:#1a2632}
+.responsibility-detail{display:grid;grid-template-columns:140px minmax(0,1fr);gap:7px 12px;padding:11px;border-radius:7px;background:#0d151e}
+.responsibility-detail strong,.responsibility-evidence strong{font-size:9px;color:#d2b47e}
+.responsibility-detail span,.responsibility-evidence span{font-size:10px;line-height:1.6;color:#aab6c2;overflow-wrap:anywhere}
+.responsibility-evidence{display:grid;gap:5px;padding:10px;border:1px solid #334b3a;border-radius:7px;background:#122019}
+.responsibility-decision{padding:9px;border-left:2px solid #c3a36d;background:#1a2025}
+.responsibility-actions{display:grid;gap:10px}
+.responsibility-update{display:grid;gap:8px;padding-top:10px;border-top:1px solid #293746}
+.responsibility-update textarea{resize:vertical;min-height:54px}
+.responsibility-update .review-actions{display:flex;flex-wrap:wrap;gap:7px}
+.responsibility-update .review-actions button{font-size:10px}
+@media(max-width:700px){
+ .responsibility-proposal{padding:13px}
+ .responsibility-proposal .form-grid{grid-template-columns:1fr}
+ .responsibility-proposal .full-field{grid-column:auto}
+ .responsibility-item{padding:12px}
+ .responsibility-item-head{flex-direction:column}
+ .responsibility-detail{grid-template-columns:1fr;gap:4px}
+ .responsibility-detail span{margin-bottom:7px}
+ .responsibility-update .review-actions{display:grid;grid-template-columns:1fr}
+}
+
+
+/* Level 4 organisational and Level 5 participation registers */
+.organisation-register-panel{scroll-margin-top:24px}
+.organisation-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.organisation-form{min-width:0;padding:15px;border:1px solid #344353;border-radius:10px;background:#101923}
+.organisation-form h3{font-size:13px;margin:0 0 12px}
+.organisation-form .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.organisation-form label{display:grid;gap:5px;color:#aebac6;font-size:9px;min-width:0}
+.organisation-form input,.organisation-form select,.organisation-form textarea{width:100%;min-width:0;border:1px solid #344353;border-radius:7px;background:#0c141d;color:#e7edf3;padding:9px;font:inherit;font-size:10px}
+.organisation-form textarea{min-height:65px;resize:vertical}
+.organisation-form .full-field{grid-column:1/-1}
+.organisation-form .primary-action{margin-top:12px}
+.organisation-register-list{display:grid;gap:9px;margin-top:16px}
+.organisation-register-list>h3{font-size:12px;color:#d6e0e8;margin:0}
+.organisation-record{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px;border:1px solid #2c3b49;border-radius:8px;background:#111a24}
+.organisation-record>div:first-child{display:grid;gap:5px;min-width:0}
+.organisation-record strong{font-size:11px;color:#e6edf2}
+.organisation-record small{font-size:9px;color:#8f9eac;line-height:1.5}
+.organisation-record p{font-size:10px;color:#a2afbb;line-height:1.6;margin:0}
+.organisation-record .review-actions{display:flex;flex-wrap:wrap;gap:6px;flex-shrink:0}
+.organisation-record .review-actions button{font-size:9px;padding:7px 9px}
+@media(max-width:900px){.organisation-forms{grid-template-columns:1fr}}
+@media(max-width:700px){
+ .organisation-form{padding:12px}
+ .organisation-form .form-grid{grid-template-columns:1fr}
+ .organisation-form .full-field{grid-column:auto}
+ .organisation-record{align-items:flex-start;flex-direction:column}
+ .organisation-record .review-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
