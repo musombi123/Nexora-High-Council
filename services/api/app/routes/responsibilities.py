@@ -136,6 +136,13 @@ def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: Use
         ))
         if unit is None or _date_not_started(unit.starts_at) or (unit.ends_at and _date_expired(unit.ends_at)):
             raise HTTPException(status_code=409, detail="The referenced Level 4 organisational unit must be active and within its approved dates.")
+        if unit.parent_reference:
+            parent = db.scalar(select(OrganisationalUnit).where(
+                OrganisationalUnit.reference == unit.parent_reference,
+                OrganisationalUnit.status == "active",
+            ))
+            if parent is None:
+                raise HTTPException(status_code=409, detail="The parent organisational unit must remain active.")
         if unit.unit_type != item.responsibility_class or unit.accountable_lead_user_id != item.accountable_owner_user_id:
             raise HTTPException(status_code=409, detail="The responsibility class and accountable owner must match the active Level 4 unit register.")
         if item.assignee_user_id != unit.accountable_lead_user_id:
