@@ -1,4 +1,4 @@
-import { Activity, BookOpen, BrainCircuit, Boxes, Brush, CheckCircle2, ChevronDown, Cog, Crown, Database, FileText, Gamepad2, GitBranch, Laptop, Microscope, Palette, ShieldCheck, Users, Workflow } from "lucide-react";
+import { BrainCircuit, Cog, Crown, Database, Gamepad2, GitBranch, Microscope, Palette, ShieldCheck, Users } from "lucide-react";
 
 const seats = [
   { n: "01", name: "Engine", remit: "Runtime, performance, stability and build integrity.", Icon: Cog },
