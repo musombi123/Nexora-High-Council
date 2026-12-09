@@ -999,11 +999,11 @@ function OrganisationRegistryPanel({ isChair }: { isChair: boolean }) {
   const [notice, setNotice] = useState("");
   const [unitDraft, setUnitDraft] = useState({
     reference: "", unit_type: "branch", name: "", purpose: "", scope_description: "",
-    parent_reference: "", parent_seat_slug: "", accountable_lead_user_id: "", starts_at: "",
+    parent_reference: "", parent_seat_slug: "", accountable_lead_user_id: "", starts_at: "", review_at: "", ends_at: "",
   });
   const [participationDraft, setParticipationDraft] = useState({
     reference: "", user_id: "", relationship_type: "researcher", sponsor_user_id: "",
-    scope_reference: "", purpose: "", access_scope: "", starts_at: "",
+    scope_reference: "", purpose: "", access_scope: "", starts_at: "", ends_at: "",
   });
 
   const load = useCallback(async () => {
@@ -1029,8 +1029,10 @@ function OrganisationRegistryPanel({ isChair }: { isChair: boolean }) {
         parent_reference: unitDraft.parent_reference || null,
         parent_seat_slug: unitDraft.parent_seat_slug || null,
         starts_at: new Date(unitDraft.starts_at).toISOString(),
+        review_at: unitDraft.review_at ? new Date(unitDraft.review_at).toISOString() : null,
+        ends_at: unitDraft.ends_at ? new Date(unitDraft.ends_at).toISOString() : null,
       }) });
-      setUnitDraft({ reference: "", unit_type: "branch", name: "", purpose: "", scope_description: "", parent_reference: "", parent_seat_slug: "", accountable_lead_user_id: "", starts_at: "" });
+      setUnitDraft({ reference: "", unit_type: "branch", name: "", purpose: "", scope_description: "", parent_reference: "", parent_seat_slug: "", accountable_lead_user_id: "", starts_at: "", review_at: "", ends_at: "" });
       setNotice("Level 4 unit proposal recorded. It remains inactive until approved.");
       await load();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unit proposal failed."); }
@@ -1046,8 +1048,9 @@ function OrganisationRegistryPanel({ isChair }: { isChair: boolean }) {
         sponsor_user_id: Number(participationDraft.sponsor_user_id),
         scope_reference: participationDraft.scope_reference || null,
         starts_at: new Date(participationDraft.starts_at).toISOString(),
+        ends_at: participationDraft.ends_at ? new Date(participationDraft.ends_at).toISOString() : null,
       }) });
-      setParticipationDraft({ reference: "", user_id: "", relationship_type: "researcher", sponsor_user_id: "", scope_reference: "", purpose: "", access_scope: "", starts_at: "" });
+      setParticipationDraft({ reference: "", user_id: "", relationship_type: "researcher", sponsor_user_id: "", scope_reference: "", purpose: "", access_scope: "", starts_at: "", ends_at: "" });
       setNotice("Level 5 participation proposal recorded. No application permissions were granted.");
       await load();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Participation proposal failed."); }
@@ -1082,6 +1085,8 @@ function OrganisationRegistryPanel({ isChair }: { isChair: boolean }) {
           <label>Parent unit reference (optional)<input value={unitDraft.parent_reference} onChange={e => setUnitDraft(v => ({ ...v, parent_reference: e.target.value }))} /></label>
           <label>Parent permanent seat (optional)<select value={unitDraft.parent_seat_slug} onChange={e => setUnitDraft(v => ({ ...v, parent_seat_slug: e.target.value }))}><option value="">No parent seat specified</option>{["engine","gameplay","art-world","ai-npc","platform","research"].map(slug => <option key={slug} value={slug}>{slug.replaceAll("-", " ")}</option>)}</select></label>
           <label>Start date/time<input required type="datetime-local" value={unitDraft.starts_at} onChange={e => setUnitDraft(v => ({ ...v, starts_at: e.target.value }))} /></label>
+          <label>Review date/time (optional)<input type="datetime-local" value={unitDraft.review_at} onChange={e => setUnitDraft(v => ({ ...v, review_at: e.target.value }))} /></label>
+          <label>End date/time (optional)<input type="datetime-local" value={unitDraft.ends_at} onChange={e => setUnitDraft(v => ({ ...v, ends_at: e.target.value }))} /></label>
           <label className="full-field">Purpose<textarea required minLength={20} value={unitDraft.purpose} onChange={e => setUnitDraft(v => ({ ...v, purpose: e.target.value }))} /></label>
           <label className="full-field">Scope<textarea required minLength={20} value={unitDraft.scope_description} onChange={e => setUnitDraft(v => ({ ...v, scope_description: e.target.value }))} /></label>
         </div>
@@ -1096,6 +1101,7 @@ function OrganisationRegistryPanel({ isChair }: { isChair: boolean }) {
           <label>Sponsor user ID<input required type="number" min="1" value={participationDraft.sponsor_user_id} onChange={e => setParticipationDraft(v => ({ ...v, sponsor_user_id: e.target.value }))} /></label>
           <label>Unit / project reference (optional)<input value={participationDraft.scope_reference} onChange={e => setParticipationDraft(v => ({ ...v, scope_reference: e.target.value }))} /></label>
           <label>Start date/time<input required type="datetime-local" value={participationDraft.starts_at} onChange={e => setParticipationDraft(v => ({ ...v, starts_at: e.target.value }))} /></label>
+          <label>End date/time (optional)<input type="datetime-local" value={participationDraft.ends_at} onChange={e => setParticipationDraft(v => ({ ...v, ends_at: e.target.value }))} /></label>
           <label className="full-field">Purpose<textarea required minLength={20} value={participationDraft.purpose} onChange={e => setParticipationDraft(v => ({ ...v, purpose: e.target.value }))} /></label>
           <label className="full-field">Documented access scope<textarea required minLength={10} value={participationDraft.access_scope} onChange={e => setParticipationDraft(v => ({ ...v, access_scope: e.target.value }))} placeholder="This is descriptive only; application permissions remain separately controlled." /></label>
         </div>
