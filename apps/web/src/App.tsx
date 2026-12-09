@@ -7,7 +7,7 @@ import {
 type User = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; standing: string };
 type Seat = { number: number; slug: string; name: string; occupancy: null | { appointment_id: number; user_id: number; appointed_at: string } };
 type Applicant = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; created_at: string };
-type Workspace = { user: User; isChair: boolean; chairEstablished: boolean; seats: Seat[]; applicants: Applicant[] };
+type Workspace = { user: User; isChair: boolean; chairEstablished: boolean; appointment: { id: number; seat_slug: string; seat_name: string; appointed_at: string } | null; seats: Seat[]; applicants: Applicant[] };
 type ReviewReport = { id: number; task_title: string; outcome: string; summary: string; details: string; evidence_reference: string; review_status: string; submitted_at: string; seat_attribution: string; cycle_reference: string | null; submitter: { id: number; full_name: string; email: string } };
 type CouncilBriefPreview = { id: number; brief_reference: string; report_count: number; source_report_ids: number[]; body: string; status: string; message: string };
 type BriefApproval = { brief_reference: string; status: string; delivery_status: string; whatsapp_url: string; message: string };
@@ -135,7 +135,7 @@ function ChairCommand({ workspace, reload }: { workspace: Workspace; reload: () 
   }
 
   const occupied = workspace.seats.filter(seat => seat.occupancy).length;
-  return <section className="chair-workspace">
+  return <section className="chair-workspace" id="command-overview">
     <div className="chair-banner"><div><div className="eyebrow">AUTHORISED GOVERNANCE</div><h2><Crown size={20} /> Chairperson Command Centre</h2><p>Signed in as {workspace.user.full_name}. All appointment decisions are validated and recorded by the API.</p></div><span className="authority-pill"><ShieldCheck size={14} /> Chair authority active</span></div>
     <div className="metric-grid compact-metrics">
       <article className="metric-card"><span>Protected seats</span><strong>06</strong><small>Permanent structure</small></article>
@@ -764,7 +764,7 @@ function ChairReviewPanel() {
     finally { setBusy(false); }
   }
 
-  return <section className="panel-card review-panel">
+  return <section className="panel-card review-panel" id="decisions">
     <div className="panel-title"><div><div className="eyebrow">CENTRAL REVIEW AUTHORITY</div><h2>Report review queue</h2></div><ClipboardCheck size={20} /></div>
     <p className="review-intro">Review contributor submissions individually. Acceptance permits Council inclusion; verification means supporting evidence has actually been checked. Record a reason for every decision.</p>
     <div className="review-toolbar"><strong>{reports.length} report(s) awaiting review</strong><button className="quiet-button" onClick={loadQueue}><RefreshCw size={13} /> Refresh queue</button></div>
@@ -980,6 +980,41 @@ function ReportingPanel() {
   </div>;
 }
 
+function ApplicantWorkspace({ workspace }: { workspace: Workspace }) {
+  const isApplicant = workspace.user.standing === "applicant";
+  return <section className="member-command">
+    <div className="member-hero">
+      <div>
+        <div className="eyebrow">{isApplicant ? "APPLICATION WORKSPACE" : "PERSONAL COMMAND CENTRE"}</div>
+        <h2>{isApplicant ? "Your Nexora application" : "Your organisational workspace"}</h2>
+        <p>{isApplicant
+          ? "Your account is registered. Organisational appointments and responsibilities are issued through the central governance process."
+          : "Your workspace shows your own assignments, notifications and submissions. Access to other records remains scope-controlled."}</p>
+      </div>
+      <span className="member-standing">{workspace.user.standing.replaceAll("_", " ")}</span>
+    </div>
+    <div className="member-summary-grid">
+      <article className="member-summary-card"><span>ACCOUNT STATUS</span><strong>{workspace.user.status.replaceAll("_", " ")}</strong><small>Authentication and account standing</small></article>
+      <article className="member-summary-card"><span>ORGANISATIONAL STANDING</span><strong>{workspace.user.standing.replaceAll("_", " ")}</strong><small>Does not independently grant authority</small></article>
+      <article className="member-summary-card"><span>APPOINTMENT</span><strong>{workspace.appointment?.seat_name || "No permanent seat"}</strong><small>{workspace.appointment ? "Active permanent-seat appointment" : "No permanent Council appointment recorded"}</small></article>
+    </div>
+    {workspace.appointment && <div className="member-appointment">
+      <ShieldCheck size={17} />
+      <div><strong>{workspace.appointment.seat_name}</strong><span>Appointment recorded {new Date(workspace.appointment.appointed_at).toLocaleDateString()} · Historical appointment #{workspace.appointment.id}</span></div>
+    </div>}
+    {isApplicant && <div className="applicant-next-steps">
+      <div className="eyebrow">CURRENT ACCESS</div>
+      <h3>Applicant access is intentionally limited</h3>
+      <p>You can maintain your account, review your own notifications and submit reports where permitted. You cannot create specialist seats, authorise mandates, appoint people or change the organisational register.</p>
+      <div className="applicant-steps">
+        <div><span>01</span><strong>Account created</strong><small>Your identity is registered in the High Council system.</small></div>
+        <div><span>02</span><strong>Central review</strong><small>Any appointment or participation decision must be recorded by the authorised process.</small></div>
+        <div><span>03</span><strong>Scoped access</strong><small>Additional workspace capabilities appear only when the corresponding authority is recorded.</small></div>
+      </div>
+    </div>}
+  </section>;
+}
+
 function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
@@ -994,7 +1029,7 @@ function App() {
       try {
         const user = await api<User>("/api/v1/auth/me");
         const [appointment, bootstrapStatus] = await Promise.all([
-          api<{ is_chairperson: boolean; appointment: unknown }>("/api/v1/governance/me/appointment"),
+          api<{ is_chairperson: boolean; appointment: Workspace["appointment"] }>("/api/v1/governance/me/appointment"),
           api<{ established: boolean }>("/api/v1/governance/bootstrap-status"),
         ]);
         let seats: Seat[] = []; let applicants: Applicant[] = [];
@@ -1008,7 +1043,7 @@ function App() {
           const publicSeats = await api<{ seats: Array<{ number: number; slug: string; name: string }> }>("/api/v1/seats");
           seats = publicSeats.seats.map(seat => ({ ...seat, occupancy: null }));
         }
-        if (active) setWorkspace({ user, isChair: appointment.is_chairperson, chairEstablished: bootstrapStatus.established, seats, applicants });
+        if (active) setWorkspace({ user, isChair: appointment.is_chairperson, chairEstablished: bootstrapStatus.established, appointment: appointment.appointment, seats, applicants });
       } catch (error) {
         if (active) { setWorkspace(null); setAuthError(error instanceof Error ? error.message : "Please sign in."); }
       } finally { if (active) setLoading(false); }
@@ -1022,21 +1057,54 @@ function App() {
     setWorkspace(null); setAuthError("You have signed out.");
   }
 
+  const chairLinks = [
+    { href: "#overview", label: "Command overview", icon: <Activity size={17} /> },
+    { href: "#structure", label: "Council structure", icon: <Users size={17} /> },
+    { href: "#specialist-register", label: "Specialist register", icon: <ClipboardCheck size={17} /> },
+    { href: "#decisions", label: "Review & decisions", icon: <FileCheck2 size={17} /> },
+    { href: "#operations", label: "Operations", icon: <ClipboardList size={17} /> },
+    { href: "#reports", label: "Reports & evidence", icon: <FileText size={17} /> },
+  ];
+  const memberLinks = [
+    { href: "#overview", label: "My overview", icon: <Activity size={17} /> },
+    { href: "#operations", label: "My work", icon: <ClipboardList size={17} /> },
+    { href: "#reports", label: "My reports", icon: <FileCheck2 size={17} /> },
+  ];
+  const links = workspace ? (workspace.isChair ? chairLinks : memberLinks) : [];
+
   return <main className="app-shell">
-    <aside className="sidebar"><div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>NEXORA</strong><span>HIGH COUNCIL</span></div></div><div className="workspace-label">ORGANISATION</div><nav><a className="nav-link active" href="#overview"><Activity size={17} /> Overview</a><a className="nav-link" href="#seats"><Users size={17} /> Council seats</a><a className="nav-link" href="#reports"><FileCheck2 size={17} /> Reports & evidence</a></nav><div className="sidebar-bottom"><ShieldCheck size={17} /><span>Private organisational workspace</span></div></aside>
-    <section className="main-panel" id="overview"><header className="topbar"><div className="breadcrumb">NEXORA Interactive Studios <span>/</span> High Council</div><div className="topbar-right">{workspace ? <><span className="status-dot" /> {workspace.user.full_name}<button className="icon-action" onClick={logout} title="Sign out"><LogOut size={15} /></button></> : <span>Secure access</span>}</div></header>
-      <div className="content"><section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>NEXORA<br />STUDIOS</span></div></section>
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>NEXORA</strong><span>HIGH COUNCIL</span></div></div>
+      <div className="workspace-label">{workspace?.isChair ? "CENTRAL GOVERNANCE" : workspace ? "PERSONAL WORKSPACE" : "ORGANISATION"}</div>
+      <nav>{links.length ? links.map(link => <a className="nav-link" key={link.href} href={link.href}>{link.icon} {link.label}</a>) : <a className="nav-link active" href="#overview"><Activity size={17} /> Overview</a>}</nav>
+      <div className="sidebar-bottom"><ShieldCheck size={17} /><span>Private organisational workspace</span></div>
+    </aside>
+    <section className="main-panel" id="overview">
+      <header className="topbar"><div className="breadcrumb">NEXORA Interactive Studios <span>/</span> High Council</div><div className="topbar-right">{workspace ? <><span className="status-dot" /> {workspace.user.full_name}<button className="icon-action" onClick={logout} title="Sign out"><LogOut size={15} /></button></> : <span>Secure access</span>}</div></header>
+      <div className="content">
+        <section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>NEXORA<br />STUDIOS</span></div></section>
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
-          {workspace.isChair ? <ChairCommand workspace={workspace} reload={reload} /> : <><section className="section-heading" id="seats"><div><div className="eyebrow">COUNCIL STRUCTURE</div><h2>The six permanent seats</h2><p>Permanent appointments are managed through the Chair-authorised register.</p></div></section><section className="seat-grid">{workspace.seats.map(seat => <article className="seat-card" key={seat.slug}><div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2,"0")}</span><span className="vacancy"><i /> Register controlled</span></div><h3>{seat.name}</h3><p>Protected permanent Council seat.</p><div className="seat-card-footer"><span>Appointment authority restricted</span></div></article>)}</section><section className="panel-card bootstrap-card"><h2>Member workspace</h2><p>Your current standing is <strong>{workspace.user.standing}</strong>. Reports submitted here are attributed to your active appointment, if one exists.</p></section><SpecialistSeatGovernance seats={workspace.seats} isChair={false} />{!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}</>}
-          <NotificationsPanel isChair={workspace.isChair} />
-          <WorkAllocationPanel isChair={workspace.isChair} />
-          <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
-        </> : <><AuthPanel onAuthenticated={reload} />{authError && <p className="auth-notice" role="status">{authError}</p>}<section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section></>}
+          {workspace.isChair ? <>
+            <div id="governance"><ChairCommand workspace={workspace} reload={reload} /></div>
+            <div id="alerts"><NotificationsPanel isChair /></div>
+            <div id="operations"><WorkAllocationPanel isChair /></div>
+            <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
+          </> : <>
+            <ApplicantWorkspace workspace={workspace} />
+            {!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}
+            <div id="alerts"><NotificationsPanel isChair={false} /></div>
+            <div id="operations"><WorkAllocationPanel isChair={false} /></div>
+            <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">MY ACCOUNTABILITY</div><h2>My reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
+          </>}
+        </> : <>
+          <AuthPanel onAuthenticated={reload} />
+          {authError && <p className="auth-notice" role="status">{authError}</p>}
+          <section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section>
+        </>}
         <footer>NEXORA INTERACTIVE STUDIOS <span>•</span> HIGH COUNCIL <span>•</span> INTERNAL ORGANISATIONAL PLATFORM</footer>
       </div>
     </section>
   </main>;
 }
-
 export default App;
