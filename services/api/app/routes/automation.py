@@ -420,7 +420,7 @@ def prepare_whatsapp_digest(
     for row in rows:
         lines.append(f"- [{row.category.upper()}] {row.title}: {row.body}")
     lines.extend(["", "This digest is an operational alert, not a finding of misconduct."])
-    payload = "\\n".join(lines)
+    payload = "\n".join(lines)
     reference = f"NXA-{uuid4().hex[:12].upper()}"
     digest = CouncilAutomationDigest(
         digest_reference=reference, payload=payload,
