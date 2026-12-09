@@ -1319,6 +1319,7 @@ function App() {
   const chairLinks = [
     { href: "#overview", label: "Command overview", icon: <Activity size={17} /> },
     { href: "#structure", label: "Council structure", icon: <Users size={17} /> },
+    { href: "#organisation-register", label: "Units & participation", icon: <Users size={17} /> },
     { href: "#responsibilities", label: "Responsibility register", icon: <ClipboardList size={17} /> },
     { href: "#specialist-register", label: "Specialist register", icon: <ClipboardCheck size={17} /> },
     { href: "#decisions", label: "Review & decisions", icon: <FileCheck2 size={17} /> },
@@ -1327,6 +1328,7 @@ function App() {
   ];
   const memberLinks = [
     { href: "#overview", label: "My overview", icon: <Activity size={17} /> },
+    { href: "#organisation-register", label: "My participation", icon: <Users size={17} /> },
     { href: "#responsibilities", label: "My responsibilities", icon: <ClipboardList size={17} /> },
     { href: "#operations", label: "My work", icon: <ClipboardList size={17} /> },
     { href: "#reports", label: "My reports", icon: <FileCheck2 size={17} /> },
@@ -1348,13 +1350,17 @@ function App() {
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
           {workspace.isChair ? <>
             <div id="governance"><ChairCommand workspace={workspace} reload={reload} /></div>
-            <OrganisationRegistryPanel isChair />\n            <ResponsibilityPanel isChair userId={workspace.user.id} />\n            <div id="alerts"><NotificationsPanel isChair /></div>
+            <OrganisationRegistryPanel isChair />
+            <ResponsibilityPanel isChair userId={workspace.user.id} />
+            <div id="alerts"><NotificationsPanel isChair /></div>
             <div id="operations"><WorkAllocationPanel isChair /></div>
             <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
           </> : <>
             <ApplicantWorkspace workspace={workspace} />
             {!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}
-            <OrganisationRegistryPanel isChair={false} />\n            <ResponsibilityPanel isChair={false} userId={workspace.user.id} />\n            <div id="alerts"><NotificationsPanel isChair={false} /></div>
+            <OrganisationRegistryPanel isChair={false} />
+            <ResponsibilityPanel isChair={false} userId={workspace.user.id} />
+            <div id="alerts"><NotificationsPanel isChair={false} /></div>
             <div id="operations"><WorkAllocationPanel isChair={false} /></div>
             <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">MY ACCOUNTABILITY</div><h2>My reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
           </>}
