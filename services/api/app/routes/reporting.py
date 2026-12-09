@@ -152,8 +152,7 @@ def prepare_council_brief(payload: CouncilBriefRequest, db: Session = Depends(ge
     )).all()
     snapshot = {
         "open": len(active_responsibilities),
-        "overdue": sum(1 for item in active_responsibilities if item.due_at and item.due_at.replace(
-            tzinfo=timezone.utc) <= snapshot_at and item.status != "blocked"),
+        "overdue": sum(1 for item in active_responsibilities if item.due_at and (item.due_at.replace(tzinfo=timezone.utc) if item.due_at.tzinfo is None else item.due_at.astimezone(timezone.utc)) <= snapshot_at and item.status != "blocked"),
         "blocked": sum(1 for item in active_responsibilities if item.status == "blocked"),
         "submitted_awaiting_review": sum(1 for item in active_responsibilities if item.status == "submitted"),
     }
