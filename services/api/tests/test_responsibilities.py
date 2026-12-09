@@ -172,3 +172,39 @@ def test_level_three_requires_active_specialist_seat_mandate_and_owner_appointme
     approved = client.post(f"/api/v1/responsibilities/{responsibility_id}/approve")
     assert approved.status_code == 409
     assert "active specialist seat" in approved.json()["detail"]
+
+
+def test_chair_reassignment_creates_new_version_and_requires_new_assignee_acceptance(monkeypatch):
+    create_chair(monkeypatch)
+    first_owner = signup("First Owner", "first-owner@example.com")
+    second_owner = signup("Second Owner", "second-owner@example.com")
+    first_reviewer = signup("First Reviewer", "first-reviewer@example.com")
+    second_reviewer = signup("Second Reviewer", "second-reviewer@example.com")
+    client.post("/api/v1/auth/logout")
+    login("register-chair@example.com")
+
+    created = client.post("/api/v1/responsibilities", json=proposal(first_owner, first_owner, first_reviewer))
+    assert created.status_code == 201, created.text
+    responsibility_id = created.json()["responsibility"]["id"]
+    assert client.post(f"/api/v1/responsibilities/{responsibility_id}/approve").status_code == 200
+
+    reassigned = client.post(f"/api/v1/responsibilities/{responsibility_id}/reassign", json={
+        "accountable_owner_user_id": second_owner,
+        "assignee_user_id": second_owner,
+        "reviewer_user_id": second_reviewer,
+        "reason": "The original assignee is no longer available for this agreed delivery.",
+    })
+    assert reassigned.status_code == 200, reassigned.text
+    item = reassigned.json()["responsibility"]
+    assert item["version"] == 2
+    assert item["assignee_user_id"] == second_owner
+    assert item["status"] == "assigned"
+
+    client.post("/api/v1/auth/logout")
+    login("second-owner@example.com")
+    accepted = client.post(f"/api/v1/responsibilities/{responsibility_id}/accept")
+    assert accepted.status_code == 200
+    events = client.get(f"/api/v1/responsibilities/{responsibility_id}/events").json()["events"]
+    reassignment = next(event for event in events if event["event_type"] == "reassigned")
+    assert reassignment["event_payload"]["before"]["assignee_user_id"] == first_owner
+    assert reassignment["event_payload"]["after"]["assignee_user_id"] == second_owner
