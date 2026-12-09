@@ -582,3 +582,53 @@ class ParticipationEvent(Base):
     event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     event_payload: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class FoundryAssignmentOutbox(Base):
+    """Durable delivery queue for accepted Council responsibilities sent to Foundry."""
+
+    __tablename__ = "foundry_assignment_outbox"
+    __table_args__ = (
+        UniqueConstraint("assignment_ref", name="uq_foundry_assignment_ref"),
+        UniqueConstraint("responsibility_id", "responsibility_version", name="uq_foundry_responsibility_version"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    responsibility_id: Mapped[int] = mapped_column(ForeignKey("responsibility_records.id"), nullable=False, index=True)
+    responsibility_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    assignment_ref: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    external_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FoundryIntegrationCursor(Base):
+    """Single durable cursor for ordered Foundry event reconciliation."""
+
+    __tablename__ = "foundry_integration_cursors"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    last_event_sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class FoundryIntegrationEvent(Base):
+    """Idempotent audit record of execution events received from Foundry."""
+
+    __tablename__ = "foundry_integration_events"
+    __table_args__ = (UniqueConstraint("event_id", name="uq_foundry_integration_event_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    event_sequence: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    assignment_ref: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    responsibility_id: Mapped[int | None] = mapped_column(ForeignKey("responsibility_records.id"), nullable=True, index=True)
+    responsibility_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
