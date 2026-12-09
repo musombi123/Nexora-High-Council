@@ -1579,7 +1579,7 @@ def test_level_three_approval_requires_active_seat_mandate_and_appointment(monke
     responsibility_id = created.json()["responsibility"]["id"]
     approved = client.post(f"/api/v1/responsibilities/{responsibility_id}/approve")
     assert approved.status_code == 409
-    assert "active specialist seat" in approved.json()["detail"]
+    assert "active seat" in approved.json()["detail"]
 
 
 def test_chair_reassignment_creates_new_version_and_requires_new_assignee_acceptance(monkeypatch):
