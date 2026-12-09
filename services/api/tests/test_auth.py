@@ -1689,6 +1689,15 @@ def test_level_four_and_five_responsibility_approval_uses_active_unit_and_partic
     approved_five = client.post(f"/api/v1/responsibilities/{five_id}/approve")
     assert approved_five.status_code == 200, approved_five.text
 
+    suspended = client.post(f"/api/v1/organisation/units/{unit_id}/lifecycle?action=suspend", json={
+        "note": "The branch is paused pending a central scope review.",
+    })
+    assert suspended.status_code == 200, suspended.text
+    client.post("/api/v1/auth/logout")
+    _login_as("branch-contributor@example.com")
+    assert client.post(f"/api/v1/responsibilities/{four_id}/accept").status_code == 409
+    assert client.post(f"/api/v1/responsibilities/{five_id}/accept").status_code == 409
+
 
 def test_observer_participation_cannot_be_used_for_a_delivery_assignment(monkeypatch):
     _create_chair(monkeypatch)
