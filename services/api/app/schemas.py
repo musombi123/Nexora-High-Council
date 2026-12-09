@@ -529,6 +529,7 @@ class ResponsibilityReassignment(BaseModel):
     accountable_owner_user_id: int = Field(gt=0)
     assignee_user_id: int = Field(gt=0)
     reviewer_user_id: int = Field(gt=0)
+    scope_reference: str | None = Field(default=None, max_length=160)
     reason: str = Field(min_length=10, max_length=3000)
 
     @field_validator("reason")
