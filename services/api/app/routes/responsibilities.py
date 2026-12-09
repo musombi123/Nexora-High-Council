@@ -157,6 +157,13 @@ def _validate_approval_basis(db: Session, item: ResponsibilityRecord, chair: Use
             raise HTTPException(status_code=409, detail="The referenced Level 5 participation record must be active and within its approved dates.")
         if participation.user_id != item.assignee_user_id or participation.sponsor_user_id != item.accountable_owner_user_id or participation.relationship_type == "observer":
             raise HTTPException(status_code=409, detail="The Level 5 assignee, accountable sponsor and participation record must match; observers cannot receive delivery assignments.")
+        if participation.scope_reference:
+            unit = db.scalar(select(OrganisationalUnit).where(
+                OrganisationalUnit.reference == participation.scope_reference,
+                OrganisationalUnit.status == "active",
+            ))
+            if unit is None or _date_not_started(unit.starts_at) or (unit.ends_at and _date_expired(unit.ends_at)):
+                raise HTTPException(status_code=409, detail="The Level 5 participation's linked organisational unit must remain active and within its approved dates.")
     else:
         raise HTTPException(status_code=422, detail="Organisational level must be between 1 and 5.")
 
@@ -367,6 +374,7 @@ def accept_responsibility(
         raise HTTPException(status_code=404, detail="Responsibility not found.")
     if item.status != "assigned":
         raise HTTPException(status_code=409, detail="Only an approved assignment awaiting acceptance can be accepted.")
+    _validate_approval_basis(db, item, user)
     item.status = "accepted"
     item.updated_at = datetime.now(timezone.utc)
     _event(db, item, user, "assignee_accepted", {"status": "accepted"})
@@ -387,6 +395,7 @@ def update_responsibility(
         raise HTTPException(status_code=404, detail="Responsibility not found.")
     if item.status not in {"accepted", "in_progress", "blocked", "changes_requested"}:
         raise HTTPException(status_code=409, detail="This responsibility is not open for work updates.")
+    _validate_approval_basis(db, item, user)
     if payload.status == "submitted" and not payload.evidence_references:
         raise HTTPException(status_code=422, detail="Attach at least one evidence reference before submitting a deliverable.")
     item.status = payload.status
