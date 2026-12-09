@@ -1138,6 +1138,7 @@ type ResponsibilityItem = {
 
 function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: number }) {
   const [items, setItems] = useState<ResponsibilityItem[]>([]);
+  const [participationOptions, setParticipationOptions] = useState<Array<{ reference: string; user_id: number; relationship_type: string; status: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
@@ -1156,6 +1157,10 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
         isChair ? "/api/v1/responsibilities/register" : "/api/v1/responsibilities/mine",
       );
       setItems(data.responsibilities);
+      if (!isChair) {
+        const participationData = await api<{ participations: Array<{ reference: string; user_id: number; relationship_type: string; status: string }> }>("/api/v1/organisation/participations/mine");
+        setParticipationOptions(participationData.participations.filter(item => item.user_id === userId && item.status === "active" && item.relationship_type !== "observer"));
+      }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not load responsibilities.");
     } finally { setLoading(false); }
@@ -1204,7 +1209,7 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
         <label>Reference<input required minLength={4} maxLength={80} value={draft.reference} onChange={e => setDraft(v => ({ ...v, reference: e.target.value }))} placeholder="NEX-CONTRIB-001" /></label>
         <label>Reviewer account ID<input required type="number" min="1" value={draft.reviewer_user_id} onChange={e => setDraft(v => ({ ...v, reviewer_user_id: e.target.value }))} /></label>
         <label>Title<input required minLength={5} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
-        <label>Participation / sponsorship reference<input required value={draft.scope_reference} onChange={e => setDraft(v => ({ ...v, scope_reference: e.target.value }))} /></label>
+        <label>Approved participation record<select required value={draft.scope_reference} onChange={e => setDraft(v => ({ ...v, scope_reference: e.target.value }))}><option value="">Select your active participation</option>{participationOptions.map(item => <option key={item.reference} value={item.reference}>{item.reference} · {item.relationship_type.replaceAll("_", " ")}</option>)}</select></label>
         <label className="full-field">Purpose<textarea required minLength={20} value={draft.purpose} onChange={e => setDraft(v => ({ ...v, purpose: e.target.value }))} /></label>
         <label className="full-field">Scope<textarea required minLength={20} value={draft.scope_description} onChange={e => setDraft(v => ({ ...v, scope_description: e.target.value }))} /></label>
         <label>Authority basis reference<input required value={draft.authority_basis_reference} onChange={e => setDraft(v => ({ ...v, authority_basis_reference: e.target.value }))} placeholder="Approved policy / sponsor reference" /></label>
