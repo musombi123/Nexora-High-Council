@@ -1,0 +1,69 @@
+# Render Blueprint for the independent Nexora High Council platform.
+# Review all paid resources and secret prompts before applying in Render.
+services:
+  - type: web
+    name: nexora-high-council-api
+    runtime: python
+    plan: starter
+    region: singapore
+    rootDir: services/api
+    buildCommand: python -m pip install .
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexora-high-council-db
+          property: connectionString
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SESSION_TTL_HOURS
+        value: "24"
+      - key: ALLOWED_ORIGINS
+        value: https://nexora-high-council-web.onrender.com
+      - key: REMINDER_WINDOW_HOURS
+        value: "24"
+      - key: CHAIR_BOOTSTRAP_TOKEN
+        sync: false
+      - key: AUTOMATION_JOB_TOKEN
+        sync: false
+
+  - type: web
+    name: nexora-high-council-web
+    runtime: static
+    rootDir: apps/web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://nexora-high-council-api.onrender.com
+
+  - type: cron
+    name: nexora-high-council-automation
+    runtime: python
+    plan: starter
+    region: singapore
+    rootDir: services/api
+    schedule: "*/15 * * * *"
+    buildCommand: python -m pip install .
+    startCommand: python scripts/run_automation.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: API_BASE_URL
+        value: https://nexora-high-council-api.onrender.com
+      - key: AUTOMATION_JOB_TOKEN
+        sync: false
+
+databases:
+  - name: nexora-high-council-db
+    databaseName: nexora_high_council
+    user: nexora_council
+    plan: basic-1gb
+    region: singapore
+    postgresMajorVersion: "16"
