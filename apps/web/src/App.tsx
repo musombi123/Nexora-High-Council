@@ -1145,7 +1145,9 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
   const [draft, setDraft] = useState({
     reference: "", title: "", purpose: "", scope_description: "", scope_reference: "",
     authority_basis_reference: "", reviewer_user_id: "", deliverable: "",
-    acceptance_criteria: "", authority_boundaries: "",
+    acceptance_criteria: "", authority_boundaries: "", organisational_level: "5",
+    responsibility_class: "contributor", accountable_owner_user_id: String(userId),
+    assignee_user_id: String(userId), parent_seat_slug: "", specialist_seat_id: "", mandate_id: "",
   });
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [evidence, setEvidence] = useState<Record<number, string>>({});
@@ -1172,15 +1174,26 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
     event.preventDefault(); setBusy(0); setNotice("");
     try {
       const payload = {
-        ...draft,
-        organisational_level: 5,
-        responsibility_class: "contributor",
-        accountable_owner_user_id: userId,
-        assignee_user_id: userId,
+        reference: draft.reference,
+        title: draft.title,
+        purpose: draft.purpose,
+        organisational_level: isChair ? Number(draft.organisational_level) : 5,
+        responsibility_class: isChair ? draft.responsibility_class : "contributor",
+        scope_description: draft.scope_description,
+        scope_reference: draft.scope_reference || null,
+        authority_basis_reference: draft.authority_basis_reference,
+        parent_seat_slug: isChair ? (draft.parent_seat_slug || null) : null,
+        specialist_seat_id: isChair && draft.specialist_seat_id ? Number(draft.specialist_seat_id) : null,
+        mandate_id: isChair && draft.mandate_id ? Number(draft.mandate_id) : null,
+        accountable_owner_user_id: isChair ? Number(draft.accountable_owner_user_id) : userId,
+        assignee_user_id: isChair ? Number(draft.assignee_user_id) : userId,
         reviewer_user_id: Number(draft.reviewer_user_id),
+        deliverable: draft.deliverable,
+        acceptance_criteria: draft.acceptance_criteria,
+        authority_boundaries: draft.authority_boundaries,
       };
       await api("/api/v1/responsibilities", { method: "POST", body: JSON.stringify(payload) });
-      setDraft({ reference: "", title: "", purpose: "", scope_description: "", scope_reference: "", authority_basis_reference: "", reviewer_user_id: "", deliverable: "", acceptance_criteria: "", authority_boundaries: "" });
+      setDraft({ reference: "", title: "", purpose: "", scope_description: "", scope_reference: "", authority_basis_reference: "", reviewer_user_id: "", deliverable: "", acceptance_criteria: "", authority_boundaries: "", organisational_level: "5", responsibility_class: "contributor", accountable_owner_user_id: String(userId), assignee_user_id: String(userId), parent_seat_slug: "", specialist_seat_id: "", mandate_id: "" });
       setNotice("Proposal submitted for central review. It is not active until approved and accepted.");
       await load();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Proposal could not be submitted."); }
@@ -1202,24 +1215,39 @@ function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: nu
   return <section className="panel-card responsibility-panel" id="responsibilities">
     <div className="panel-title"><div><div className="eyebrow">{isChair ? "CENTRAL ACCOUNTABILITY REGISTER" : "MY RESPONSIBILITIES"}</div><h2>{isChair ? "Responsibility & accountability" : "My assigned responsibilities"}</h2></div><ClipboardList size={20} /></div>
     <p className="review-intro">Every active obligation has one accountable owner, a responsible assignee, an independent reviewer, explicit acceptance criteria and an authority reference. A responsibility does not grant office or system permissions.</p>
-    {!isChair && <form className="report-form responsibility-proposal" onSubmit={propose}>
-      <h3>Propose a contributor responsibility</h3>
-      <p className="form-hint">This form proposes a Level 5 scoped contribution with you as owner and assignee. Select your approved participation record and enter an independent reviewer’s account ID.</p>
-      {participationOptions.length === 0 && <p className="form-hint">You need an active, non-observer participation record before proposing a contributor responsibility.</p>}
+        <form className="report-form responsibility-proposal" onSubmit={propose}>
+      <h3>{isChair ? "Propose a formal responsibility" : "Propose a contributor responsibility"}</h3>
+      <p className="form-hint">{isChair
+        ? "Define the exact remit, owner, assignee, reviewer and approved authority reference. This creates a proposal only; the Chair approval step remains separate."
+        : "This proposes a Level 5 scoped contribution with you as owner and assignee. Select your approved participation record and an independent reviewer."}</p>
       <div className="form-grid">
-        <label>Reference<input required minLength={4} maxLength={80} value={draft.reference} onChange={e => setDraft(v => ({ ...v, reference: e.target.value }))} placeholder="NEX-CONTRIB-001" /></label>
-        <label>Reviewer account ID<input required type="number" min="1" value={draft.reviewer_user_id} onChange={e => setDraft(v => ({ ...v, reviewer_user_id: e.target.value }))} /></label>
-        <label>Title<input required minLength={5} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
-        <label>Approved participation record<select required value={draft.scope_reference} onChange={e => setDraft(v => ({ ...v, scope_reference: e.target.value }))}><option value="">Select your active participation</option>{participationOptions.map(item => <option key={item.reference} value={item.reference}>{item.reference} · {item.relationship_type.replaceAll("_", " ")}</option>)}</select></label>
+        <label>Stable reference<input required minLength={4} maxLength={80} value={draft.reference} onChange={e => setDraft(v => ({ ...v, reference: e.target.value }))} placeholder="NEX-RESPONSIBILITY-001" /></label>
+        <label>Title<input required minLength={5} maxLength={180} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
+        {isChair && <>
+          <label>Organisational level<select value={draft.organisational_level} onChange={e => setDraft(v => ({ ...v, organisational_level: e.target.value }))}><option value="1">Level 1 · Chairperson</option><option value="2">Level 2 · Permanent Council seat</option><option value="3">Level 3 · Specialist seat</option><option value="4">Level 4 · Branch / unit / project</option><option value="5">Level 5 · Contributor</option></select></label>
+          <label>Responsibility class<select value={draft.responsibility_class} onChange={e => setDraft(v => ({ ...v, responsibility_class: e.target.value }))}><option value="central">Central</option><option value="permanent_seat">Permanent seat</option><option value="specialist">Specialist</option><option value="branch">Branch</option><option value="unit">Unit</option><option value="project">Project</option><option value="contributor">Contributor</option></select></label>
+          <label>Accountable owner user ID<input required type="number" min="1" value={draft.accountable_owner_user_id} onChange={e => setDraft(v => ({ ...v, accountable_owner_user_id: e.target.value }))} /></label>
+          <label>Responsible assignee user ID<input required type="number" min="1" value={draft.assignee_user_id} onChange={e => setDraft(v => ({ ...v, assignee_user_id: e.target.value }))} /></label>
+          <label>Reviewer user ID<input required type="number" min="1" value={draft.reviewer_user_id} onChange={e => setDraft(v => ({ ...v, reviewer_user_id: e.target.value }))} /></label>
+          <label>Permanent seat (Level 2)<select value={draft.parent_seat_slug} onChange={e => setDraft(v => ({ ...v, parent_seat_slug: e.target.value }))}><option value="">Not applicable</option>{["engine","gameplay","art-world","ai-npc","platform","research"].map(slug => <option key={slug} value={slug}>{slug.replaceAll("-", " ")}</option>)}</select></label>
+          <label>Specialist seat ID (Level 3)<input type="number" min="1" value={draft.specialist_seat_id} onChange={e => setDraft(v => ({ ...v, specialist_seat_id: e.target.value }))} /></label>
+          <label>Approved mandate ID (Level 3)<input type="number" min="1" value={draft.mandate_id} onChange={e => setDraft(v => ({ ...v, mandate_id: e.target.value }))} /></label>
+          <label className="full-field">Level 4 unit / Level 5 participation reference<input value={draft.scope_reference} onChange={e => setDraft(v => ({ ...v, scope_reference: e.target.value }))} placeholder="Use the approved register reference" /></label>
+        </>}
+        {!isChair && <>
+          <label>Independent reviewer user ID<input required type="number" min="1" value={draft.reviewer_user_id} onChange={e => setDraft(v => ({ ...v, reviewer_user_id: e.target.value }))} /></label>
+          <label>Approved participation record<select required value={draft.scope_reference} onChange={e => setDraft(v => ({ ...v, scope_reference: e.target.value }))}><option value="">Select your active participation</option>{participationOptions.map(item => <option key={item.reference} value={item.reference}>{item.reference} · {item.relationship_type.replaceAll("_", " ")}</option>)}</select></label>
+        </>}
         <label className="full-field">Purpose<textarea required minLength={20} value={draft.purpose} onChange={e => setDraft(v => ({ ...v, purpose: e.target.value }))} /></label>
         <label className="full-field">Scope<textarea required minLength={20} value={draft.scope_description} onChange={e => setDraft(v => ({ ...v, scope_description: e.target.value }))} /></label>
-        <label>Authority basis reference<input required value={draft.authority_basis_reference} onChange={e => setDraft(v => ({ ...v, authority_basis_reference: e.target.value }))} placeholder="Approved policy / sponsor reference" /></label>
+        <label>Authority basis reference<input required value={draft.authority_basis_reference} onChange={e => setDraft(v => ({ ...v, authority_basis_reference: e.target.value }))} placeholder="Approved policy / resolution reference" /></label>
         <label>Deliverable<input required minLength={10} value={draft.deliverable} onChange={e => setDraft(v => ({ ...v, deliverable: e.target.value }))} /></label>
         <label className="full-field">Acceptance criteria<textarea required minLength={20} value={draft.acceptance_criteria} onChange={e => setDraft(v => ({ ...v, acceptance_criteria: e.target.value }))} /></label>
         <label className="full-field">Authority boundaries<textarea required minLength={20} value={draft.authority_boundaries} onChange={e => setDraft(v => ({ ...v, authority_boundaries: e.target.value }))} placeholder="State what this responsibility does not authorise." /></label>
       </div>
-      <button className="primary-action" disabled={busy !== null || participationOptions.length === 0}>Submit responsibility proposal</button>
-    </form>}
+      {!isChair && participationOptions.length === 0 && <p className="form-hint">You need an active, non-observer participation record before proposing a contributor responsibility.</p>}
+      <button className="primary-action" disabled={busy !== null || (!isChair && participationOptions.length === 0)}>Submit responsibility proposal</button>
+    </form>
     {loading ? <div className="loading-state"><RefreshCw size={16} /> Loading responsibility register…</div> : items.length ? <div className="responsibility-list">
       {items.map(item => <article className="responsibility-item" key={item.id}>
         <div className="responsibility-item-head"><div><span className="responsibility-ref">{item.reference} · v{item.version}</span><h3>{item.title}</h3></div><span className={`responsibility-status status-${item.status}`}>{item.status.replaceAll("_", " ")}</span></div>
