@@ -63,3 +63,14 @@ The automation foundation provides an externally scheduled, token-protected job 
 The automation control centre supports member-level in-app notification preferences, Chair-controlled global escalation policy, manual Chair evaluation and auditable scheduler execution history. The external scheduler continues to call `POST /api/v1/automation/run`; Chair manual runs use `POST /api/v1/automation/run-now`. No in-process scheduler, email, SMS or automatic WhatsApp delivery is enabled.
 
 Database schema changes are managed through Alembic. From `services/api`, install dependencies and run `alembic upgrade head` before starting the API. API startup now refuses to run against a database without an Alembic version table. Back up valuable databases before the baseline migration. See section 14 of `docs/REPORTING_AND_WHATSAPP_AUTOMATION.md`.
+
+
+## Canonical visual identity
+
+The permanent Nexora Systems brand assets are stored in the web application public directory:
+
+- `apps/web/public/nexora-system-logo.svg` — canonical master logo and wordmark.
+- `apps/web/public/nexora-high-council-seal.svg` — official High Council seal.
+- `apps/web/public/Nexora-High-Council-Official-Notice.md` — official formation notice, reference NS/HC/001/2026.
+
+The public website presents the five organisational levels with distinct icons and the six protected permanent High Council portfolios with separate icons. The official notice is published in the public governance section. Treat the master logo and seal as fixed brand assets; future visual derivatives must preserve their identity.
