@@ -26,6 +26,7 @@ from app.models import (
 from app.routes.auth import get_current_user
 from app.domain.responsibility_automation import evaluate_responsibility_deadlines
 from app.settings import settings
+from app.routes.foundry_integration import dispatch_pending_assignments, reconcile_foundry_events
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"])
 CATEGORIES = ("due_soon", "overdue", "blocked")
@@ -188,15 +189,24 @@ def _execute_run(db: Session, trigger: str) -> dict[str, object]:
     db.refresh(run)
     try:
         counts = evaluate_work_deadlines(db)
+        foundry_delivery = dispatch_pending_assignments(db)
+        try:
+            foundry_events = reconcile_foundry_events(db)
+        except Exception as exc:
+            # A Foundry outage must not turn a successful Council notification
+            # cycle into a failed run; the event cursor remains unchanged.
+            foundry_events = {"configured": True, "received": 0, "applied": 0, "error": str(exc)[:500]}
+        foundry_summary = {"assignment_delivery": foundry_delivery, "event_reconciliation": foundry_events}
         run = db.get(AutomationJobRun, run.id)
         run.status = "succeeded"
         run.completed_at = datetime.now(timezone.utc)
-        run.summary_json = json.dumps(counts, sort_keys=True)
+        run.summary_json = json.dumps({"notifications": counts, "foundry_integration": foundry_summary}, sort_keys=True)
         db.commit()
         return {
             "run_reference": run.run_reference,
             "status": run.status,
             "created_notifications": counts,
+            "foundry_integration": foundry_summary,
             "started_at": run.started_at.isoformat(),
             "completed_at": run.completed_at.isoformat(),
             "delivery": "in_app_only",
