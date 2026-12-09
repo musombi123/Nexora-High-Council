@@ -21,3 +21,6 @@
 @media(max-width:900px){.level-icon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.seat-insignia-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.identity-lockup{align-items:flex-start;flex-direction:column}.identity-lockup>div{text-align:left}.identity-seal{justify-content:flex-start}.identity-seal img{width:88px;height:88px}.level-icon-grid,.seat-insignia-grid,.notice-content,.notice-meta{grid-template-columns:1fr}.notice-topline img{width:72px;height:72px}.notice-signature{align-items:flex-start;flex-direction:column}}
 @media print{.public-nav,.public-footer,.notice-signature a{display:none!important}.official-notice-section{background:white!important;color:#111!important}.notice-content article{break-inside:avoid}}
+
+.public-brand-logo{display:block;width:158px;height:auto;max-height:48px;object-fit:contain}.hero-core img{width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 5px 12px #0008)}
+@media(max-width:700px){.public-brand-logo{width:132px;max-height:40px}}
