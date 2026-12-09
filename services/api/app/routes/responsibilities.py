@@ -333,11 +333,13 @@ def reassign_responsibility(
         "accountable_owner_user_id": item.accountable_owner_user_id,
         "assignee_user_id": item.assignee_user_id,
         "reviewer_user_id": item.reviewer_user_id,
+        "scope_reference": item.scope_reference,
         "status": item.status,
     }
     item.accountable_owner_user_id = payload.accountable_owner_user_id
     item.assignee_user_id = payload.assignee_user_id
     item.reviewer_user_id = payload.reviewer_user_id
+    item.scope_reference = payload.scope_reference if payload.scope_reference is not None else item.scope_reference
     _validate_approval_basis(db, item, chair)
     item.version += 1
     item.status = "assigned"
@@ -356,6 +358,7 @@ def reassign_responsibility(
             "accountable_owner_user_id": item.accountable_owner_user_id,
             "assignee_user_id": item.assignee_user_id,
             "reviewer_user_id": item.reviewer_user_id,
+            "scope_reference": item.scope_reference,
             "status": item.status,
         },
         "reason": payload.reason,
