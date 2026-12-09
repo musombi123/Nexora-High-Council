@@ -144,7 +144,7 @@ function ChairCommand({ workspace, reload }: { workspace: Workspace; reload: () 
       <article className="metric-card"><span>Applicants</span><strong>{workspace.applicants.length}</strong><small>Directory result (max 200)</small></article>
     </div>
     <div className="section-heading"><div><div className="eyebrow">PERMANENT SEAT REGISTER</div><h2>Six protected Council seats</h2><p>One active occupant per seat; historical appointments remain in the register.</p></div><button className="quiet-button" onClick={reload}><RefreshCw size={14} /> Refresh register</button></div>
-    <div className="seat-grid live-seat-grid">
+    <div className="seat-grid live-seat-grid" id="structure">
       {workspace.seats.map(seat => <article className="seat-card" key={seat.slug}>
         <div className="seat-card-top"><span className="seat-number">SEAT {String(seat.number).padStart(2, "0")}</span><span className={seat.occupancy ? "occupied" : "vacancy"}><i /> {seat.occupancy ? "Occupied" : "Vacant"}</span></div>
         <h3>{seat.name}</h3>
