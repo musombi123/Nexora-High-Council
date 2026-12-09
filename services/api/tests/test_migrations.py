@@ -32,4 +32,7 @@ def test_fresh_database_can_be_created_by_alembic_baseline(tmp_path):
     assert "automation_policies" in tables
     assert "automation_job_runs" in tables
     assert "automation_policy_events" in tables
+    assert "foundry_assignment_outbox" in tables
+    assert "foundry_integration_cursors" in tables
+    assert "foundry_integration_events" in tables
     engine.dispose()
