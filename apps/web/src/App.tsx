@@ -1359,21 +1359,23 @@ function CouncilPortal() {
   }
 
   const chairLinks = [
-    { href: "#overview", label: "Command overview", icon: <Activity size={17} /> },
-    { href: "#structure", label: "Council structure", icon: <Users size={17} /> },
-    { href: "#organisation-register", label: "Units & participation", icon: <Users size={17} /> },
-    { href: "#responsibilities", label: "Responsibility register", icon: <ClipboardList size={17} /> },
-    { href: "#specialist-register", label: "Specialist register", icon: <ClipboardCheck size={17} /> },
-    { href: "#decisions", label: "Review & decisions", icon: <FileCheck2 size={17} /> },
-    { href: "#operations", label: "Operations", icon: <ClipboardList size={17} /> },
-    { href: "#reports", label: "Reports & evidence", icon: <FileText size={17} /> },
+    { href: "#command-overview", label: "Overview", icon: <Activity size={17} /> },
+    { href: "#structure", label: "Council", icon: <Users size={17} /> },
+    { href: "#organisation-register", label: "Organisation", icon: <Users size={17} /> },
+    { href: "#responsibilities", label: "Responsibilities", icon: <ClipboardList size={17} /> },
+    { href: "#specialist-register", label: "Specialists", icon: <ClipboardCheck size={17} /> },
+    { href: "#decisions", label: "Decisions", icon: <FileCheck2 size={17} /> },
+    { href: "#work-allocation", label: "Projects & work", icon: <ClipboardList size={17} /> },
+    { href: "#alerts", label: "Notifications", icon: <Activity size={17} /> },
+    { href: "#reports", label: "Reports", icon: <FileText size={17} /> },
   ];
   const memberLinks = [
-    { href: "#overview", label: "My overview", icon: <Activity size={17} /> },
-    { href: "#organisation-register", label: "My participation", icon: <Users size={17} /> },
-    { href: "#responsibilities", label: "My responsibilities", icon: <ClipboardList size={17} /> },
-    { href: "#operations", label: "My work", icon: <ClipboardList size={17} /> },
-    { href: "#reports", label: "My reports", icon: <FileCheck2 size={17} /> },
+    { href: "#overview", label: "Overview", icon: <Activity size={17} /> },
+    { href: "#organisation-register", label: "My organisation", icon: <Users size={17} /> },
+    { href: "#responsibilities", label: "Responsibilities", icon: <ClipboardList size={17} /> },
+    { href: "#work-allocation", label: "My work", icon: <ClipboardList size={17} /> },
+    { href: "#alerts", label: "Notifications", icon: <Activity size={17} /> },
+    { href: "#reports", label: "Reports", icon: <FileCheck2 size={17} /> },
   ];
   const links = workspace ? (workspace.isChair ? chairLinks : memberLinks) : [];
 
