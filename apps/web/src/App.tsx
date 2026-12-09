@@ -1,4 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import PublicWebsite from "./PublicWebsite";
+import "./PublicWebsite.css";
 import {
   Activity, ArrowUpRight, CheckCircle2, ClipboardCheck, ClipboardList, Crown, FileCheck2, FileText, Laptop,
   LogIn, LogOut, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
@@ -1314,7 +1316,7 @@ function ApplicantWorkspace({ workspace }: { workspace: Workspace }) {
   </section>;
 }
 
-function App() {
+function CouncilPortal() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
@@ -1414,4 +1416,7 @@ function App() {
     </section>
   </main>;
 }
-export default App;
+export default function App() {
+ const [portalOpen,setPortalOpen]=useState(false);
+ return portalOpen ? <><button className="return-public-site" onClick={()=>setPortalOpen(false)}>← Public website</button><CouncilPortal/></> : <PublicWebsite onEnterPortal={()=>setPortalOpen(true)}/>;
+}
