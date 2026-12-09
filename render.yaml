@@ -36,7 +36,7 @@ services:
     name: nexora-high-council-web
     runtime: static
     rootDir: apps/web
-    buildCommand: npm ci && npm run build
+    buildCommand: npm install && npm run build
     staticPublishPath: dist
     autoDeployTrigger: checksPass
     envVars:
