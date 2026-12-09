@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.domain.authority import require_chairperson
+from app.routes.foundry_integration import enqueue_accepted_responsibility
 from app.domain.seats import COUNCIL_SEATS
 from app.models import (
     ChairpersonAuthority,
@@ -388,6 +389,7 @@ def accept_responsibility(
     item.status = "accepted"
     item.updated_at = datetime.now(timezone.utc)
     _event(db, item, user, "assignee_accepted", {"status": "accepted"})
+    enqueue_accepted_responsibility(db, item)
     db.commit()
     db.refresh(item)
     return {"responsibility": _payload(item)}
