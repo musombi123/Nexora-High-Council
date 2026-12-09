@@ -22,6 +22,7 @@ from app.models import (
 from app.routes.auth import get_current_user
 from app.schemas import (
     ResponsibilityProposalCreate,
+    ResponsibilityReassignment,
     ResponsibilityReviewDecision,
     ResponsibilityWorkUpdate,
 )
