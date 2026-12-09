@@ -1178,7 +1178,7 @@ function App() {
 
   const chairLinks = [
     { href: "#overview", label: "Command overview", icon: <Activity size={17} /> },
-    { href: "#structure", label: "Council structure", icon: <Users size={17} /> },
+    { href: "#structure", label: "Council structure", icon: <Users size={17} /> },\n    { href: "#responsibilities", label: "Responsibility register", icon: <ClipboardList size={17} /> },
     { href: "#specialist-register", label: "Specialist register", icon: <ClipboardCheck size={17} /> },
     { href: "#decisions", label: "Review & decisions", icon: <FileCheck2 size={17} /> },
     { href: "#operations", label: "Operations", icon: <ClipboardList size={17} /> },
@@ -1186,7 +1186,7 @@ function App() {
   ];
   const memberLinks = [
     { href: "#overview", label: "My overview", icon: <Activity size={17} /> },
-    { href: "#operations", label: "My work", icon: <ClipboardList size={17} /> },
+    { href: "#responsibilities", label: "My responsibilities", icon: <ClipboardList size={17} /> },\n    { href: "#operations", label: "My work", icon: <ClipboardList size={17} /> },
     { href: "#reports", label: "My reports", icon: <FileCheck2 size={17} /> },
   ];
   const links = workspace ? (workspace.isChair ? chairLinks : memberLinks) : [];
