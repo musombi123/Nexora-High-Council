@@ -523,3 +523,18 @@ class ResponsibilityReviewDecision(BaseModel):
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful decision note.")
         return cleaned
+
+
+class ResponsibilityReassignment(BaseModel):
+    accountable_owner_user_id: int = Field(gt=0)
+    assignee_user_id: int = Field(gt=0)
+    reviewer_user_id: int = Field(gt=0)
+    reason: str = Field(min_length=10, max_length=3000)
+
+    @field_validator("reason")
+    @classmethod
+    def clean_reassignment_reason(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful reason for reassignment.")
+        return cleaned
