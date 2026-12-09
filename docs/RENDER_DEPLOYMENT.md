@@ -1,43 +1,63 @@
-# Nexora High Council — Render deployment runbook
+# Nexora High Council — zero-cost Render deployment runbook
 
-This is a deployment configuration for the standalone NEXORA Interactive Studios High Council platform. It is not connected to RevelaCode or Nexora Foundry's product infrastructure.
+This deployment is for the standalone NEXORA Interactive Studios High Council platform. It is not connected to RevelaCode or Nexora Foundry product infrastructure.
 
-## Render resources
+## Free-tier topology
 
-The root `render.yaml` Blueprint defines:
+The root `render.yaml` intentionally creates only:
 
-- `nexora-high-council-web`: React/Vite static site.
-- `nexora-high-council-api`: FastAPI web service.
-- `nexora-high-council-db`: managed PostgreSQL database.
-- `nexora-high-council-automation`: a 15-minute cron job that calls the authenticated automation endpoint.
+- `nexora-high-council-web`: Render static site (free).
+- `nexora-high-council-api`: Render free web service (512 MB RAM; sleeps after 15 minutes without inbound traffic).
 
-The API and database are placed in Singapore to keep them in one Render region. The frontend uses the API's Render hostname. The initial URLs are:
+PostgreSQL is external to Render. Create a **dedicated Neon Free project** for Nexora High Council and use its pooled or direct PostgreSQL connection string as `DATABASE_URL`. Do not reuse the Nexora Foundry database or any RevelaCode database. The database URL must use TLS (Neon connection strings normally include `sslmode=require`).
+
+Render Free PostgreSQL is deliberately excluded: it expires after 30 days and does not provide backups. Render Cron is also excluded because cron jobs do not have a free compute tier.
+
+Initial Render URLs (subject to availability):
 
 - Frontend: `https://nexora-high-council-web.onrender.com`
 - API: `https://nexora-high-council-api.onrender.com`
 
-These hostnames depend on the Render service names being available. If Render assigns different hostnames, update `VITE_API_BASE_URL` and `ALLOWED_ORIGINS` in the Render Dashboard and redeploy the frontend/API.
+If Render assigns different hostnames, update `VITE_API_BASE_URL` and `ALLOWED_ORIGINS` and redeploy.
+
+## Free-tier operational limits
+
+- The free API sleeps after 15 minutes of inactivity; its first request after sleep can take about a minute.
+- Free web services have ephemeral filesystems. Never store Council records, sessions, uploads or SQLite databases on the Render filesystem.
+- Render grants 750 free instance-hours per workspace per month. Multiple free web services share that allowance; this Blueprint has one free API service.
+- Free services can restart at any time and do not provide production-grade availability.
+- Neon Free currently includes 1 GB storage per project and 100 compute-hours per month; compute scales to zero after inactivity. Monitor storage, compute and egress limits.
+- Neon Free's history/restore window is limited; arrange periodic logical exports to a separate safe location if the records become important. Do not represent the free setup as a backed-up production system.
+- Static-site bandwidth and build pipeline usage remain subject to workspace allowances.
+
+This is a low-cost development/pilot deployment, not a high-availability or production-approved environment.
 
 ## Before creating the Blueprint
 
-1. Confirm the GitHub repository is `musombi123/Nexora-High-Council` and the deployment branch is `main`.
-2. Review the paid API, cron and PostgreSQL plans and the workspace's current prices. Do not apply the Blueprint until the expected monthly spend is acceptable.
-3. Create a secure, unique Chair bootstrap secret and a separate automation job token. Use a password manager or a cryptographically secure generator; do not commit either value.
-4. In Render, create a new Blueprint Instance from this repository and review every resource before applying it.
-5. Enter the two prompted secrets when Render requests them. Keep the same `AUTOMATION_JOB_TOKEN` value on the API and cron services.
-6. Wait for the database and API to become healthy before relying on the frontend.
+1. Confirm repository `musombi123/Nexora-High-Council`, branch `main`.
+2. Create a new, dedicated Neon project for High Council in a suitable region. Do not share the Nexora Foundry project or credentials.
+3. Copy the PostgreSQL connection string and keep it private.
+4. Generate two separate high-entropy secrets: `CHAIR_BOOTSTRAP_TOKEN` and `AUTOMATION_JOB_TOKEN`.
+5. Create the Render Blueprint and inspect its planned resources. This free Blueprint should create only the API and static site.
+6. Supply `DATABASE_URL`, `CHAIR_BOOTSTRAP_TOKEN`, and `AUTOMATION_JOB_TOKEN` through Render's secret prompts. Never commit these values.
 
 ## Database and migrations
 
-The API's paid web service runs `alembic upgrade head` as its pre-deploy command. The application refuses to start if the Alembic version table is missing. Do not run `create_all` against production.
+Free Render web services do not support a separate pre-deploy command. Therefore the API start command runs:
 
-For an existing database, take a backup and verify that it can be restored before applying the baseline migration. This baseline supports fresh databases and the documented earlier `create_all` schema; it does not repair arbitrary manual schema drift.
+```sh
+alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Migrations run before each API process starts. Alembic migrations must remain repeatable and reviewed. The application refuses to start if the Alembic version table is missing. Do not run `create_all` against the database.
+
+For any existing database, take a logical export and verify a restore before applying the baseline migration. This baseline supports fresh databases and the documented earlier `create_all` schema; it does not repair arbitrary manual schema drift.
 
 ## Required environment
 
 API service:
 
-- `DATABASE_URL`: supplied by the Render PostgreSQL resource.
+- `DATABASE_URL`: dedicated Neon PostgreSQL connection string with TLS.
 - `COOKIE_SECURE=true`.
 - `ALLOWED_ORIGINS`: exact deployed frontend origin, with no trailing slash.
 - `CHAIR_BOOTSTRAP_TOKEN`: one-time high-entropy secret.
@@ -49,29 +69,28 @@ Static site:
 
 - `VITE_API_BASE_URL`: exact HTTPS API origin.
 
-Cron service:
+After the intended Chair account has signed in and the one-time bootstrap endpoint has succeeded, remove `CHAIR_BOOTSTRAP_TOKEN` from the API environment. Never share the bootstrap token with members.
 
-- `API_BASE_URL`: exact HTTPS API origin.
-- `AUTOMATION_JOB_TOKEN`: exactly the same secret configured on the API.
+## Automation on the free tier
 
-After the intended Chair account has signed in and the one-time bootstrap endpoint has succeeded, remove `CHAIR_BOOTSTRAP_TOKEN` from the API environment and redeploy. Never share the bootstrap token with members.
+The paid Render Cron resource is intentionally not deployed. The platform still supports the Chair's manual `run-now` action. The token-protected scheduler endpoint and `scripts/run_automation.py` remain available for a separately configured scheduler that supports HTTPS requests and custom headers. No periodic execution should be claimed until that scheduler is configured and a successful run is visible in the execution history.
 
 ## First-live verification checklist
 
-- [ ] API `/health` returns HTTP 200.
-- [ ] API OpenAPI page is reachable only as intended; consider restricting or disabling it before broad public exposure.
+- [ ] API `/health` returns HTTP 200 after any cold start.
 - [ ] Alembic reports the expected head revision.
+- [ ] Database persists across API restarts and redeploys.
 - [ ] A new applicant can register and receives applicant status only.
 - [ ] Login, session cookie, authenticated `/me`, and logout work across the separate frontend/API origins.
 - [ ] A non-Chair cannot access Chair-only endpoints.
 - [ ] Chair bootstrap succeeds once, then the bootstrap secret is removed.
 - [ ] Six protected permanent seats are present and cannot be deleted through the public interface.
-- [ ] A cron run appears in the automation execution history and is idempotent.
+- [ ] Manual automation run is recorded and idempotent.
 - [ ] WhatsApp remains a manual, prepared-not-sent handoff.
-- [ ] PostgreSQL backup and restore have been tested.
+- [ ] Database export and restore have been tested.
 
 ## Security gate — do not mistake deployment for production approval
 
 The repository's documented security backlog still includes email verification, password reset, login throttling, privileged two-factor authentication, and a complete CSRF defence. Before inviting the public or storing sensitive organisational records, complete and test these controls, review access to evidence and audit records, and confirm the organisation's privacy/retention policy.
 
-The Render Blueprint is infrastructure-as-code preparation. It does not create a Render account, accept paid resources, configure account secrets, prove a backup, or deploy the application by itself.
+This free-tier configuration has cold starts, limited database compute/storage, and no managed high-availability guarantee. It is suitable for controlled development and pilot testing, not critical governance records without an independently verified backup and recovery process.
