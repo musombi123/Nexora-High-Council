@@ -365,3 +365,51 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
  .organisation-record{align-items:flex-start;flex-direction:column}
  .organisation-record .review-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Unified single-page command centre: horizontal sticky section navigation */
+html { scroll-behavior: smooth; scroll-padding-top: 104px; }
+.app-shell { display: block; min-height: 100vh; }
+.sidebar {
+  position: sticky; top: 0; z-index: 30; width: 100%; height: auto;
+  min-width: 0; padding: 12px clamp(14px, 3vw, 42px);
+  background: rgba(16, 23, 32, .97); backdrop-filter: blur(14px);
+  border-right: 0; border-bottom: 1px solid #344354;
+  display: flex; flex-direction: row; align-items: center; gap: 22px;
+}
+.brand { flex: 0 0 auto; padding: 0; }
+.workspace-label { display: none; }
+.sidebar nav {
+  display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto;
+  gap: 5px; scrollbar-width: thin; scrollbar-color: #594b31 transparent;
+}
+.nav-link { flex: 0 0 auto; white-space: nowrap; padding: 10px 11px; font-size: 11px; }
+.sidebar-bottom { display: none; }
+.main-panel { min-width: 0; }
+#command-overview, #structure, #organisation-register, #responsibilities,
+#specialist-register, #decisions, #work-allocation, #alerts, #reports {
+  scroll-margin-top: 104px;
+}
+@media (max-width: 900px) {
+  .app-shell { display: block; grid-template-columns: none; }
+  .sidebar { gap: 14px; }
+  .content { padding: 28px 3% 22px; }
+}
+@media (max-width: 700px) {
+  .app-shell { display: block; }
+  .sidebar {
+    position: sticky; top: 0; height: auto; width: 100%;
+    padding: 10px 12px 8px; display: flex; flex-direction: column;
+    align-items: stretch; gap: 8px;
+  }
+  .brand { padding: 0 4px; }
+  .brand-mark { width: 32px; height: 32px; }
+  .sidebar nav {
+    display: flex; width: 100%; overflow-x: auto; gap: 5px;
+    padding: 0 0 3px; -webkit-overflow-scrolling: touch;
+  }
+  .nav-link { white-space: nowrap; padding: 8px 10px; font-size: 10px; }
+  .sidebar-bottom { display: none; }
+  .topbar { height: 50px; padding: 0 14px; }
+  .content { padding: 22px 15px 20px; }
+}
