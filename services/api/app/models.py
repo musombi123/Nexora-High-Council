@@ -449,3 +449,60 @@ class AutomationPolicyEvent(Base):
     after_json: Mapped[str] = mapped_column(Text, nullable=False)
     decision_note: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ResponsibilityRecord(Base):
+    """Versioned obligation record; descriptive fields never confer application permissions."""
+
+    __tablename__ = "responsibility_records"
+    __table_args__ = (
+        UniqueConstraint("reference", "version", name="uq_responsibility_reference_version"),
+        Index("ix_responsibility_owner_status", "accountable_owner_user_id", "status"),
+        Index("ix_responsibility_assignee_status", "assignee_user_id", "status"),
+        Index("ix_responsibility_reviewer_status", "reviewer_user_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reference: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    organisational_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    responsibility_class: Mapped[str] = mapped_column(String(32), nullable=False)
+    scope_description: Mapped[str] = mapped_column(Text, nullable=False)
+    scope_reference: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    authority_basis_reference: Mapped[str] = mapped_column(String(160), nullable=False)
+    parent_seat_slug: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    specialist_seat_id: Mapped[int | None] = mapped_column(ForeignKey("specialist_seats.id"), nullable=True, index=True)
+    mandate_id: Mapped[int | None] = mapped_column(ForeignKey("specialist_seat_mandates.id"), nullable=True, index=True)
+    accountable_owner_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    assignee_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    reviewer_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    proposed_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    approved_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    deliverable: Mapped[str] = mapped_column(Text, nullable=False)
+    acceptance_criteria: Mapped[str] = mapped_column(Text, nullable=False)
+    authority_boundaries: Mapped[str] = mapped_column(Text, nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="proposed", index=True)
+    progress_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    submission_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    evidence_references: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ResponsibilityEvent(Base):
+    """Append-only lifecycle, ownership, submission and review history."""
+
+    __tablename__ = "responsibility_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    responsibility_id: Mapped[int] = mapped_column(ForeignKey("responsibility_records.id"), nullable=False, index=True)
+    actor_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    event_payload: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
