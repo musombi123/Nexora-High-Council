@@ -49,7 +49,9 @@ app.include_router(automation_router)
 
 @app.get("/health", tags=["operations"])
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "nexora-high-council"}
+    # Preserve the established API service identifier for existing monitors
+    # and health-check consumers, even though the UI and API now share one host.
+    return {"status": "ok", "service": "nexora-high-council-api"}
 
 
 @app.get("/api/v1/seats", tags=["council"])
