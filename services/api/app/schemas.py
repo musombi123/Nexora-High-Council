@@ -416,3 +416,110 @@ class CouncilReportingCycleClose(BaseModel):
         if len(cleaned) < 10:
             raise ValueError("Provide a meaningful cycle closure note.")
         return cleaned
+
+
+class ResponsibilityProposalCreate(BaseModel):
+    reference: str = Field(min_length=4, max_length=80)
+    title: str = Field(min_length=5, max_length=180)
+    purpose: str = Field(min_length=20, max_length=3000)
+    organisational_level: int = Field(ge=1, le=5)
+    responsibility_class: str = Field(min_length=3, max_length=32)
+    scope_description: str = Field(min_length=20, max_length=4000)
+    scope_reference: str | None = Field(default=None, max_length=160)
+    authority_basis_reference: str = Field(min_length=3, max_length=160)
+    parent_seat_slug: str | None = Field(default=None, max_length=64)
+    specialist_seat_id: int | None = Field(default=None, gt=0)
+    mandate_id: int | None = Field(default=None, gt=0)
+    accountable_owner_user_id: int = Field(gt=0)
+    assignee_user_id: int = Field(gt=0)
+    reviewer_user_id: int = Field(gt=0)
+    deliverable: str = Field(min_length=10, max_length=4000)
+    acceptance_criteria: str = Field(min_length=20, max_length=5000)
+    authority_boundaries: str = Field(min_length=20, max_length=4000)
+    due_at: datetime | None = None
+
+    @field_validator("reference")
+    @classmethod
+    def clean_reference(cls, value: str) -> str:
+        import re
+        cleaned = value.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)*", cleaned):
+            raise ValueError("Use a stable reference containing letters, numbers and hyphens.")
+        return cleaned
+
+    @field_validator("responsibility_class")
+    @classmethod
+    def valid_responsibility_class(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"central", "permanent_seat", "specialist", "branch", "unit", "project", "contributor"}:
+            raise ValueError("Unsupported responsibility class.")
+        return cleaned
+
+    @field_validator(
+        "title", "purpose", "scope_description", "authority_basis_reference",
+        "deliverable", "acceptance_criteria", "authority_boundaries",
+    )
+    @classmethod
+    def clean_responsibility_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Responsibility fields cannot be blank.")
+        return cleaned
+
+    @field_validator("due_at")
+    @classmethod
+    def require_due_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("Due date must include a timezone offset.")
+        return value
+
+
+class ResponsibilityWorkUpdate(BaseModel):
+    status: str
+    note: str = Field(min_length=10, max_length=4000)
+    evidence_references: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("status")
+    @classmethod
+    def valid_responsibility_update_status(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"in_progress", "blocked", "submitted"}:
+            raise ValueError("Status must be in_progress, blocked or submitted.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_responsibility_update_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful work update.")
+        return cleaned
+
+    @field_validator("evidence_references")
+    @classmethod
+    def clean_responsibility_evidence(cls, values: list[str]) -> list[str]:
+        cleaned = list(dict.fromkeys(" ".join(value.split()) for value in values if value.strip()))
+        if any(len(value) > 500 for value in cleaned):
+            raise ValueError("Each evidence reference must be 500 characters or fewer.")
+        return cleaned
+
+
+class ResponsibilityReviewDecision(BaseModel):
+    decision: str
+    note: str = Field(min_length=10, max_length=4000)
+
+    @field_validator("decision")
+    @classmethod
+    def valid_responsibility_decision(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"accept", "request_changes", "cancel"}:
+            raise ValueError("Decision must be accept, request_changes or cancel.")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_responsibility_decision_note(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 10:
+            raise ValueError("Provide a meaningful decision note.")
+        return cleaned
