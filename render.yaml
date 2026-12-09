@@ -1,43 +1,25 @@
-# Zero-cost Render deployment for the independent Nexora High Council platform.
-# Persistent PostgreSQL is supplied by a separate free-tier provider (not Render).
+# One public Nexora High Council website: React UI + FastAPI API in one free service.
+# PostgreSQL is external and dedicated to this organisation.
 services:
   - type: web
-    name: nexora-high-council-api
-    runtime: python
+    name: nexora-high-council
+    runtime: docker
     plan: free
     region: singapore
-    rootDir: services/api
-    buildCommand: python -m pip install .
-    # Free web services do not support pre-deploy commands. Apply migrations
-    # before Uvicorn starts; Alembic upgrades are safe to re-run at startup.
-    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.11
       - key: DATABASE_URL
         sync: false
       - key: COOKIE_SECURE
         value: "true"
       - key: SESSION_TTL_HOURS
         value: "24"
-      - key: ALLOWED_ORIGINS
-        value: https://nexora-high-council-web.onrender.com
       - key: REMINDER_WINDOW_HOURS
         value: "24"
       - key: CHAIR_BOOTSTRAP_TOKEN
         sync: false
       - key: AUTOMATION_JOB_TOKEN
         sync: false
-
-  - type: web
-    name: nexora-high-council-web
-    runtime: static
-    rootDir: apps/web
-    buildCommand: npm install && npm run build
-    staticPublishPath: dist
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: VITE_API_BASE_URL
-        value: https://nexora-high-council-api.onrender.com
