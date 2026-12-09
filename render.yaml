@@ -1,24 +1,23 @@
-# Render Blueprint for the independent Nexora High Council platform.
-# Review all paid resources and secret prompts before applying in Render.
+# Zero-cost Render deployment for the independent Nexora High Council platform.
+# Persistent PostgreSQL is supplied by a separate free-tier provider (not Render).
 services:
   - type: web
     name: nexora-high-council-api
     runtime: python
-    plan: starter
+    plan: free
     region: singapore
     rootDir: services/api
     buildCommand: python -m pip install .
-    preDeployCommand: alembic upgrade head
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # Free web services do not support pre-deploy commands. Apply migrations
+    # before Uvicorn starts; Alembic upgrades are safe to re-run at startup.
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
       - key: DATABASE_URL
-        fromDatabase:
-          name: nexora-high-council-db
-          property: connectionString
+        sync: false
       - key: COOKIE_SECURE
         value: "true"
       - key: SESSION_TTL_HOURS
@@ -42,28 +41,3 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         value: https://nexora-high-council-api.onrender.com
-
-  - type: cron
-    name: nexora-high-council-automation
-    runtime: python
-    plan: starter
-    region: singapore
-    rootDir: services/api
-    schedule: "*/15 * * * *"
-    buildCommand: python -m pip install .
-    startCommand: python scripts/run_automation.py
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.11
-      - key: API_BASE_URL
-        value: https://nexora-high-council-api.onrender.com
-      - key: AUTOMATION_JOB_TOKEN
-        sync: false
-
-databases:
-  - name: nexora-high-council-db
-    databaseName: nexora_high_council
-    user: nexora_council
-    plan: basic-1gb
-    region: singapore
-    postgresMajorVersion: "16"
