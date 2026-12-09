@@ -980,6 +980,125 @@ function ReportingPanel() {
   </div>;
 }
 
+type ResponsibilityItem = {
+  id: number; reference: string; version: number; title: string; purpose: string;
+  organisational_level: number; responsibility_class: string; scope_description: string;
+  scope_reference: string | null; authority_basis_reference: string;
+  accountable_owner_user_id: number; assignee_user_id: number; reviewer_user_id: number;
+  deliverable: string; acceptance_criteria: string; authority_boundaries: string;
+  due_at: string | null; status: string; progress_note: string; submission_note: string;
+  evidence_references: string[]; decision_note: string | null;
+};
+
+function ResponsibilityPanel({ isChair, userId }: { isChair: boolean; userId: number }) {
+  const [items, setItems] = useState<ResponsibilityItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [notice, setNotice] = useState("");
+  const [draft, setDraft] = useState({
+    reference: "", title: "", purpose: "", scope_description: "", scope_reference: "",
+    authority_basis_reference: "", reviewer_user_id: "", deliverable: "",
+    acceptance_criteria: "", authority_boundaries: "",
+  });
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [evidence, setEvidence] = useState<Record<number, string>>({});
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api<{ responsibilities: ResponsibilityItem[] }>(
+        isChair ? "/api/v1/responsibilities/register" : "/api/v1/responsibilities/mine",
+      );
+      setItems(data.responsibilities);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not load responsibilities.");
+    } finally { setLoading(false); }
+  }, [isChair]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function propose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(0); setNotice("");
+    try {
+      const payload = {
+        ...draft,
+        organisational_level: 5,
+        responsibility_class: "contributor",
+        accountable_owner_user_id: userId,
+        assignee_user_id: userId,
+        reviewer_user_id: Number(draft.reviewer_user_id),
+      };
+      await api("/api/v1/responsibilities", { method: "POST", body: JSON.stringify(payload) });
+      setDraft({ reference: "", title: "", purpose: "", scope_description: "", scope_reference: "", authority_basis_reference: "", reviewer_user_id: "", deliverable: "", acceptance_criteria: "", authority_boundaries: "" });
+      setNotice("Proposal submitted for central review. It is not active until approved and accepted.");
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Proposal could not be submitted."); }
+    finally { setBusy(null); }
+  }
+
+  async function act(item: ResponsibilityItem, action: string, body?: object) {
+    setBusy(item.id); setNotice("");
+    try {
+      await api(`/api/v1/responsibilities/${item.id}/${action}`, {
+        method: "POST", ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      setNotice(`${item.reference}: action recorded.`);
+      await load();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Action could not be completed."); }
+    finally { setBusy(null); }
+  }
+
+  return <section className="panel-card responsibility-panel" id="responsibilities">
+    <div className="panel-title"><div><div className="eyebrow">{isChair ? "CENTRAL ACCOUNTABILITY REGISTER" : "MY RESPONSIBILITIES"}</div><h2>{isChair ? "Responsibility & accountability" : "My assigned responsibilities"}</h2></div><ClipboardList size={20} /></div>
+    <p className="review-intro">Every active obligation has one accountable owner, a responsible assignee, an independent reviewer, explicit acceptance criteria and an authority reference. A responsibility does not grant office or system permissions.</p>
+    {!isChair && <form className="report-form responsibility-proposal" onSubmit={propose}>
+      <h3>Propose a contributor responsibility</h3>
+      <p className="form-hint">This form proposes a Level 5 scoped contribution with you as owner and assignee. Enter the reviewer’s account ID and the approved participation/sponsorship reference.</p>
+      <div className="form-grid">
+        <label>Reference<input required minLength={4} maxLength={80} value={draft.reference} onChange={e => setDraft(v => ({ ...v, reference: e.target.value }))} placeholder="NEX-CONTRIB-001" /></label>
+        <label>Reviewer account ID<input required type="number" min="1" value={draft.reviewer_user_id} onChange={e => setDraft(v => ({ ...v, reviewer_user_id: e.target.value }))} /></label>
+        <label>Title<input required minLength={5} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
+        <label>Participation / sponsorship reference<input required value={draft.scope_reference} onChange={e => setDraft(v => ({ ...v, scope_reference: e.target.value }))} /></label>
+        <label className="full-field">Purpose<textarea required minLength={20} value={draft.purpose} onChange={e => setDraft(v => ({ ...v, purpose: e.target.value }))} /></label>
+        <label className="full-field">Scope<textarea required minLength={20} value={draft.scope_description} onChange={e => setDraft(v => ({ ...v, scope_description: e.target.value }))} /></label>
+        <label>Authority basis reference<input required value={draft.authority_basis_reference} onChange={e => setDraft(v => ({ ...v, authority_basis_reference: e.target.value }))} placeholder="Approved policy / sponsor reference" /></label>
+        <label>Deliverable<input required minLength={10} value={draft.deliverable} onChange={e => setDraft(v => ({ ...v, deliverable: e.target.value }))} /></label>
+        <label className="full-field">Acceptance criteria<textarea required minLength={20} value={draft.acceptance_criteria} onChange={e => setDraft(v => ({ ...v, acceptance_criteria: e.target.value }))} /></label>
+        <label className="full-field">Authority boundaries<textarea required minLength={20} value={draft.authority_boundaries} onChange={e => setDraft(v => ({ ...v, authority_boundaries: e.target.value }))} placeholder="State what this responsibility does not authorise." /></label>
+      </div>
+      <button className="primary-action" disabled={busy !== null}>Submit responsibility proposal</button>
+    </form>}
+    {loading ? <div className="loading-state"><RefreshCw size={16} /> Loading responsibility register…</div> : items.length ? <div className="responsibility-list">
+      {items.map(item => <article className="responsibility-item" key={item.id}>
+        <div className="responsibility-item-head"><div><span className="responsibility-ref">{item.reference} · v{item.version}</span><h3>{item.title}</h3></div><span className={`responsibility-status status-${item.status}`}>{item.status.replaceAll("_", " ")}</span></div>
+        <p>{item.purpose}</p>
+        <div className="responsibility-meta">
+          <span>Level {item.organisational_level} · {item.responsibility_class}</span>
+          <span>Owner #{item.accountable_owner_user_id}</span><span>Assignee #{item.assignee_user_id}</span><span>Reviewer #{item.reviewer_user_id}</span>
+        </div>
+        <div className="responsibility-detail"><strong>Deliverable</strong><span>{item.deliverable}</span><strong>Acceptance criteria</strong><span>{item.acceptance_criteria}</span><strong>Authority boundary</strong><span>{item.authority_boundaries}</span></div>
+        {item.evidence_references.length > 0 && <div className="responsibility-evidence"><strong>Submitted evidence references</strong>{item.evidence_references.map(ref => <span key={ref}>{ref}</span>)}</div>}
+        {item.decision_note && <p className="responsibility-decision">Review note: {item.decision_note}</p>}
+        <div className="responsibility-actions">
+          {isChair && item.status === "proposed" && <button className="primary-action" disabled={busy !== null} onClick={() => act(item, "approve")}>Approve responsibility</button>}
+          {!isChair && item.assignee_user_id === userId && item.status === "assigned" && <button className="primary-action" disabled={busy !== null} onClick={() => act(item, "accept")}>Accept assignment</button>}
+          {!isChair && item.assignee_user_id === userId && ["accepted","in_progress","blocked","changes_requested"].includes(item.status) && <div className="responsibility-update">
+            <textarea rows={2} value={notes[item.id] || ""} onChange={e => setNotes(v => ({ ...v, [item.id]: e.target.value }))} placeholder="Describe progress or the blocker (at least 10 characters)." />
+            <input value={evidence[item.id] || ""} onChange={e => setEvidence(v => ({ ...v, [item.id]: e.target.value }))} placeholder="Evidence reference (required for submission)" />
+            <div className="review-actions"><button disabled={busy !== null} onClick={() => act(item, "update", { status: "in_progress", note: notes[item.id] || "", evidence_references: [] })}>Save progress</button><button className="review-accept" disabled={busy !== null} onClick={() => act(item, "update", { status: "submitted", note: notes[item.id] || "", evidence_references: evidence[item.id] ? [evidence[item.id]] : [] })}>Submit for review</button><button className="review-correction" disabled={busy !== null} onClick={() => act(item, "update", { status: "blocked", note: notes[item.id] || "", evidence_references: [] })}>Report blocker</button></div>
+          </div>}
+          {item.status === "submitted" && item.reviewer_user_id === userId && item.assignee_user_id !== userId && item.accountable_owner_user_id !== userId && <div className="responsibility-update">
+            <textarea rows={2} value={notes[item.id] || ""} onChange={e => setNotes(v => ({ ...v, [item.id]: e.target.value }))} placeholder="Record the evidence-based review decision." />
+            <div className="review-actions"><button className="review-accept" disabled={busy !== null} onClick={() => act(item, "review", { decision: "accept", note: notes[item.id] || "" })}>Accept deliverable</button><button className="review-correction" disabled={busy !== null} onClick={() => act(item, "review", { decision: "request_changes", note: notes[item.id] || "" })}>Request changes</button><button className="review-reject" disabled={busy !== null} onClick={() => act(item, "review", { decision: "cancel", note: notes[item.id] || "" })}>Cancel</button></div>
+          </div>}
+          {isChair && item.status === "submitted" && item.reviewer_user_id !== userId && item.assignee_user_id !== userId && item.accountable_owner_user_id !== userId && <div className="responsibility-update"><textarea rows={2} value={notes[item.id] || ""} onChange={e => setNotes(v => ({ ...v, [item.id]: e.target.value }))} placeholder="Central review note." /><div className="review-actions"><button className="review-accept" disabled={busy !== null} onClick={() => act(item, "review", { decision: "accept", note: notes[item.id] || "" })}>Chair: accept</button><button className="review-correction" disabled={busy !== null} onClick={() => act(item, "review", { decision: "request_changes", note: notes[item.id] || "" })}>Request changes</button></div></div>}
+        </div>
+      </article>)}
+    </div> : <p className="empty-inline">{isChair ? "No responsibility proposals or active obligations are recorded yet." : "No responsibilities are assigned to your account yet."}</p>}
+    {notice && <p className="report-notice" role="status">{notice}</p>}
+  </section>;
+}
+
 function ApplicantWorkspace({ workspace }: { workspace: Workspace }) {
   const isApplicant = workspace.user.standing === "applicant";
   return <section className="member-command">
@@ -1087,13 +1206,13 @@ function App() {
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
           {workspace.isChair ? <>
             <div id="governance"><ChairCommand workspace={workspace} reload={reload} /></div>
-            <div id="alerts"><NotificationsPanel isChair /></div>
+            <ResponsibilityPanel isChair userId={workspace.user.id} />\n            <div id="alerts"><NotificationsPanel isChair /></div>
             <div id="operations"><WorkAllocationPanel isChair /></div>
             <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">ACCOUNTABILITY</div><h2>Reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
           </> : <>
             <ApplicantWorkspace workspace={workspace} />
             {!workspace.chairEstablished && <ChairBootstrap onComplete={reload} />}
-            <div id="alerts"><NotificationsPanel isChair={false} /></div>
+            <ResponsibilityPanel isChair={false} userId={workspace.user.id} />\n            <div id="alerts"><NotificationsPanel isChair={false} /></div>
             <div id="operations"><WorkAllocationPanel isChair={false} /></div>
             <section className="panel-card reporting-panel" id="reports"><div className="panel-title"><div><div className="eyebrow">MY ACCOUNTABILITY</div><h2>My reports & evidence</h2></div><FileCheck2 size={20} /></div><ReportingPanel /></section>
           </>}
