@@ -75,11 +75,12 @@ def _payload(item: ResponsibilityRecord) -> dict[str, object]:
     }
 
 
-def _require_user_ids(db: Session, *user_ids: int) -> None:
-    if len(set(user_ids)) != len(user_ids):
-        raise HTTPException(status_code=422, detail="Accountable owner, assignee and reviewer must be three distinct people.")
-    existing = set(db.scalars(select(User.id).where(User.id.in_(set(user_ids)))).all())
-    if existing != set(user_ids):
+def _require_user_ids(db: Session, owner_id: int, assignee_id: int, reviewer_id: int) -> None:
+    if reviewer_id in {owner_id, assignee_id}:
+        raise HTTPException(status_code=422, detail="The reviewer must be independent of the accountable owner and assignee.")
+    user_ids = {owner_id, assignee_id, reviewer_id}
+    existing = set(db.scalars(select(User.id).where(User.id.in_(user_ids))).all())
+    if existing != user_ids:
         raise HTTPException(status_code=422, detail="Every named owner, assignee and reviewer must have an existing account.")
 
 
