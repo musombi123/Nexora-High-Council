@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, Crown, FileCheck2, Gamepad2, GitBranch, Globe2, Laptop, LockKeyhole, Mail, MessageCircle, Monitor, Network, Scale, ShieldCheck, Workflow, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Crown, FileCheck2, Gamepad2, GitBranch, Globe2, Laptop, LockKeyhole, Mail, MessageCircle, Network, Scale, ShieldCheck, Workflow, Zap } from "lucide-react";
 export default function PublicWebsite({onEnterPortal}:{onEnterPortal:()=>void}) {
  const wa="https://wa.me/254742466828?text=Hello%20Nexora%20High%20Council.%20I%20would%20like%20to%20make%20an%20official%20enquiry.";
  return <div className="public-site">
