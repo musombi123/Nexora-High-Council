@@ -1495,14 +1495,36 @@ def _responsibility_payload(owner_id, assignee_id, reviewer_id, **overrides):
     return data
 
 
+def _create_active_participation(reference, participant_id, sponsor_id, scope_reference=None, relationship_type="researcher"):
+    response = client.post("/api/v1/organisation/participations", json={
+        "reference": reference,
+        "user_id": participant_id,
+        "relationship_type": relationship_type,
+        "sponsor_user_id": sponsor_id,
+        "scope_reference": scope_reference,
+        "purpose": "A defined participation relationship with a named sponsor and agreed scope.",
+        "access_scope": "Only the resources required for the named responsibility and submitted evidence.",
+        "starts_at": "2026-12-01T00:00:00Z",
+    })
+    assert response.status_code == 201, response.text
+    participation_id = response.json()["participation"]["id"]
+    approved = client.post(f"/api/v1/organisation/participations/{participation_id}/approve", json={
+        "note": "Participation and its limited scope are approved.",
+    })
+    assert approved.status_code == 200, approved.text
+    return participation_id
+
+
 def test_responsibility_lifecycle_requires_approval_acceptance_evidence_and_independent_review(monkeypatch):
     _create_chair(monkeypatch)
     owner_id = _create_responsibility_user("Accountable Owner", "owner@example.com")
+    assignee_id = _create_responsibility_user("Assigned Contributor", "assigned-contributor@example.com")
     reviewer_id = _create_responsibility_user("Independent Reviewer", "reviewer@example.com")
     client.post("/api/v1/auth/logout")
     _login_as("review-chair@example.com")
+    _create_active_participation("PARTICIPATION-RECORD-001", assignee_id, owner_id)
 
-    created = client.post("/api/v1/responsibilities", json=_responsibility_payload(owner_id, owner_id, reviewer_id))
+    created = client.post("/api/v1/responsibilities", json=_responsibility_payload(owner_id, assignee_id, reviewer_id))
     assert created.status_code == 201, created.text
     responsibility_id = created.json()["responsibility"]["id"]
     assert created.json()["responsibility"]["status"] == "proposed"
@@ -1511,7 +1533,7 @@ def test_responsibility_lifecycle_requires_approval_acceptance_evidence_and_inde
     assert approved.json()["responsibility"]["status"] == "assigned"
 
     client.post("/api/v1/auth/logout")
-    _login_as("owner@example.com")
+    _login_as("assigned-contributor@example.com")
     accepted = client.post(f"/api/v1/responsibilities/{responsibility_id}/accept")
     assert accepted.status_code == 200
     no_evidence = client.post(f"/api/v1/responsibilities/{responsibility_id}/update", json={
@@ -1586,34 +1608,38 @@ def test_chair_reassignment_creates_new_version_and_requires_new_assignee_accept
     _create_chair(monkeypatch)
     first_owner = _create_responsibility_user("First Owner", "first-owner@example.com")
     second_owner = _create_responsibility_user("Second Owner", "second-owner@example.com")
+    first_assignee = _create_responsibility_user("First Assignee", "first-assignee@example.com")
+    second_assignee = _create_responsibility_user("Second Assignee", "second-assignee@example.com")
     first_reviewer = _create_responsibility_user("First Reviewer", "first-reviewer@example.com")
     second_reviewer = _create_responsibility_user("Second Reviewer", "second-reviewer@example.com")
     client.post("/api/v1/auth/logout")
     _login_as("review-chair@example.com")
+    _create_active_participation("NEX-PARTICIPATION-FIRST", first_assignee, first_owner)
+    _create_active_participation("NEX-PARTICIPATION-SECOND", second_assignee, second_owner)
 
-    created = client.post("/api/v1/responsibilities", json=_responsibility_payload(first_owner, first_owner, first_reviewer))
+    created = client.post("/api/v1/responsibilities", json=_responsibility_payload(first_owner, first_assignee, first_reviewer))
     assert created.status_code == 201, created.text
     responsibility_id = created.json()["responsibility"]["id"]
     assert client.post(f"/api/v1/responsibilities/{responsibility_id}/approve").status_code == 200
     reassigned = client.post(f"/api/v1/responsibilities/{responsibility_id}/reassign", json={
         "accountable_owner_user_id": second_owner,
-        "assignee_user_id": second_owner,
+        "assignee_user_id": second_assignee,
         "reviewer_user_id": second_reviewer,
         "reason": "The original assignee is no longer available for this agreed delivery.",
     })
     assert reassigned.status_code == 200, reassigned.text
     item = reassigned.json()["responsibility"]
     assert item["version"] == 2
-    assert item["assignee_user_id"] == second_owner
+    assert item["assignee_user_id"] == second_assignee
     assert item["status"] == "assigned"
 
     client.post("/api/v1/auth/logout")
-    _login_as("second-owner@example.com")
+    _login_as("second-assignee@example.com")
     assert client.post(f"/api/v1/responsibilities/{responsibility_id}/accept").status_code == 200
     events = client.get(f"/api/v1/responsibilities/{responsibility_id}/events").json()["events"]
     reassignment = next(event for event in events if event["event_type"] == "reassigned")
-    assert reassignment["event_payload"]["before"]["assignee_user_id"] == first_owner
-    assert reassignment["event_payload"]["after"]["assignee_user_id"] == second_owner
+    assert reassignment["event_payload"]["before"]["assignee_user_id"] == first_assignee
+    assert reassignment["event_payload"]["after"]["assignee_user_id"] == second_assignee
 
 
 def _login_as(email):
