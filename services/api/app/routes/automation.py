@@ -24,6 +24,7 @@ from app.models import (
     User,
 )
 from app.routes.auth import get_current_user
+from app.domain.responsibility_automation import evaluate_responsibility_deadlines
 from app.settings import settings
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"])
@@ -126,6 +127,10 @@ def evaluate_work_deadlines(db: Session, now: datetime | None = None) -> dict[st
     if not policy.enabled:
         db.commit()
         return created
+
+    responsibility_counts = evaluate_responsibility_deadlines(db, current)
+    for category, count in responsibility_counts.items():
+        created[category] += count
 
     window = current + timedelta(hours=policy.reminder_window_hours)
     authority = db.get(ChairpersonAuthority, 1)
