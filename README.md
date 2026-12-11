@@ -22,7 +22,7 @@ The six permanent seats are protected. The exact specialist-seat catalogue, indi
 ## Architecture
 
 - `apps/web`: React + TypeScript responsive web application for phones, tablets and desktops. All authenticated dashboards share the same route model and adapt navigation and content layout to the available viewport.
-- `services/api`: FastAPI service, SQLAlchemy persistence and secure account/session endpoints.
+- `services/api`: FastAPI service, SQLAlchemy persistence and secure account/session endpoints. Set `NEXORA_APP_URL` to the standalone Nexora product URL; the public website reads it from the non-secret `/api/v1/public/config` endpoint at runtime.
 - PostgreSQL is intended for deployment; SQLite is the zero-configuration local default.
 - Target architecture: durable database outbox and background worker for report aggregation, cycle evaluation, reminders and messaging; implementation is in progress.
 - Private object storage for evidence uploads.
