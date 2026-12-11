@@ -1,15 +1,15 @@
-# NEXORA SYSTEMS
+# IDEVANCE INSTITUTE
 
 ## OFFICIAL NOTICE
 
-**Ref No:** NS/HC/001/2026  
+**Ref No:** IDV/HC/001/2026  
 **Date:** 8th December, 2026  
 **From:** Office of the Chair — Organising Secretary & Chair of All Affairs  
 **To:** All Members of the High Council  
-**Subject:** Formation of Nexora Systems — High Council and Pre-Launch Testing of Nexora
+**Subject:** Formation of IDEVANCE Institute — High Council and Pre-Launch Testing of Nexora
 
 ### 1. FORMATION
-By the authority of the Chair, the High Council of Nexora Systems is hereby formed. The Council shall consist of Six (6) Seats only. Always Six. Never Seven.
+By the authority of the Chair, the High Council of IDEVANCE Institute is hereby formed. The Council shall consist of Six (6) Seats only. Always Six. Never Seven.
 
 - Seat 1 — Engine
 - Seat 2 — Gameplay
@@ -53,4 +53,4 @@ Every member shall reply:
 **Signed:**  
 **Musombi William**  
 Organising Secretary & Chair of All Affairs  
-Nexora Systems
+IDEVANCE Institute

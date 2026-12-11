@@ -1,4 +1,4 @@
-# One public Nexora High Council website: React UI + FastAPI API in one free service.
+# IDEVANCE Institute public website and High Council workspace: React UI + FastAPI API in one free service.
 # PostgreSQL is external and dedicated to this organisation.
 services:
   - type: web
@@ -11,6 +11,8 @@ services:
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
+      - key: NEXORA_APP_URL
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: COOKIE_SECURE

@@ -30,9 +30,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="NEXORA Interactive Studios — High Council API",
+    title="IDEVANCE Institute — High Council API",
     version="0.3.0",
-    description="Private organisational governance API for NEXORA Interactive Studios.",
+    description="Private organisational governance API for IDEVANCE Institute.",
     lifespan=lifespan,
 )
 
@@ -58,6 +58,12 @@ async def health() -> dict[str, str]:
     # Preserve the established API service identifier for existing monitors
     # and health-check consumers, even though the UI and API now share one host.
     return {"status": "ok", "service": "nexora-high-council-api"}
+
+
+@app.get("/api/v1/public/config", tags=["public"])
+async def get_public_config() -> dict[str, str]:
+    """Expose non-secret product navigation configuration to the public website."""
+    return {"nexora_app_url": settings.nexora_app_url}
 
 
 @app.get("/api/v1/seats", tags=["council"])

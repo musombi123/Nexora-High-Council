@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
+<title id="title">IDEVANCE High Council official seal</title><desc id="desc">Official circular seal of IDEVANCE Institute High Council.</desc>
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5df99"/><stop offset=".5" stop-color="#c49b43"/><stop offset="1" stop-color="#8b641e"/></linearGradient></defs>
+<circle cx="200" cy="200" r="186" fill="#0b1c32" stroke="url(#gold)" stroke-width="9"/><circle cx="200" cy="200" r="164" fill="none" stroke="url(#gold)" stroke-width="3"/>
+<circle cx="200" cy="200" r="112" fill="#102b49" stroke="#c49b43" stroke-width="3"/>
+<path d="M200 102 276 150v92l-76 48-76-48v-92z" fill="#071729" stroke="url(#gold)" stroke-width="5"/>
+<path d="M158 236V158l84 84v-84" fill="none" stroke="#f7f4ed" stroke-width="14" stroke-linecap="square"/><path d="m171 246 72-90" stroke="#3987d2" stroke-width="10"/>
+<g fill="#f2dfac" font-family="Georgia,serif" font-size="22" font-weight="bold" letter-spacing="3"><text x="200" y="42" text-anchor="middle">IDEVANCE</text><text x="200" y="355" text-anchor="middle">HIGH COUNCIL</text></g>
+<path d="M65 93Q35 200 65 307M335 93Q365 200 335 307" fill="none" stroke="url(#gold)" stroke-width="4"/>
+</svg>
