@@ -1339,6 +1339,7 @@ function CouncilPortal() {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const reload = useCallback(() => setRefreshKey(value => value + 1), []);
 
   useEffect(() => {
@@ -1401,7 +1402,7 @@ function CouncilPortal() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>IDEVANCE</strong><span>HIGH COUNCIL</span></div></div>
       <div className="workspace-label">{workspace?.isChair ? "CENTRAL GOVERNANCE" : workspace ? "PERSONAL WORKSPACE" : "ORGANISATION"}</div>
-      <nav>{links.length ? links.map(link => <a className="nav-link" key={link.href} href={link.href}>{link.icon} {link.label}</a>) : <a className="nav-link active" href="#overview"><Activity size={17} /> Overview</a>}</nav>
+      <nav id="council-navigation" className={mobileNavOpen ? "is-open" : ""}>{links.length ? links.map(link => <a className="nav-link" key={link.href} href={link.href} onClick={() => setMobileNavOpen(false)}>{link.icon} {link.label}</a>) : <a className="nav-link active" href="#overview" onClick={() => setMobileNavOpen(false)}><Activity size={17} /> Overview</a>}</nav>
       <div className="sidebar-bottom"><ShieldCheck size={17} /><span>Private organisational workspace</span></div>
     </aside>
     <section className="main-panel" id="overview">

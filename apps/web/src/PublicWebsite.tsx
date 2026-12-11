@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, Crown, FileCheck2, Gamepad2, GitBranch, Globe2, Laptop, LockKeyhole, Mail, MessageCircle, Network, Scale, ShieldCheck, Workflow, Zap } from "lucide-react";
 import HighCouncilNotice from "./HighCouncilNotice";
 export default function PublicWebsite({onEnterPortal}:{onEnterPortal:()=>void}) {
