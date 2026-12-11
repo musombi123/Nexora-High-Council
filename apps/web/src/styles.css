@@ -413,3 +413,11 @@ html { scroll-behavior: smooth; scroll-padding-top: 104px; }
   .topbar { height: 50px; padding: 0 14px; }
   .content { padding: 22px 15px 20px; }
 }
+
+
+/* IDEVANCE responsive Council channel card and cross-device dashboard refinements */
+.council-channel-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;margin:14px 0 18px;padding:18px 20px;border:1px solid #6c5835;background:linear-gradient(115deg,#17283a,#111b28);border-radius:16px}
+.council-channel-icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#f3d27c;background:#c49b5520;border:1px solid #c49b5555}
+.council-channel-copy{min-width:0}.council-channel-copy h2{margin:4px 0 5px;font-size:17px;color:#f4f6f8}.council-channel-copy p{margin:0;color:#aab6c4;font-size:12px;line-height:1.55}.council-channel-copy small{display:block;margin-top:6px;color:#e2bd71;font-size:11px}.council-channel-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;min-height:42px;padding:0 16px}
+@media(max-width:760px){.council-channel-card{grid-template-columns:auto minmax(0,1fr);padding:15px;gap:12px}.council-channel-link{grid-column:1/-1;width:100%}.content{padding-left:clamp(12px,3vw,20px);padding-right:clamp(12px,3vw,20px)}.metric-grid,.member-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.seat-grid,.public-seat-grid{grid-template-columns:1fr}.identity-strip{flex-wrap:wrap;align-items:flex-start}.topbar-right{min-width:0;max-width:60%;overflow-wrap:anywhere}}
+@media(max-width:420px){.brand strong{font-size:14px}.brand span{font-size:8px}.nav-link{padding:8px 9px;font-size:9px}.welcome{gap:10px}.welcome h1{font-size:clamp(22px,7vw,30px)}.welcome-seal{display:none}.metric-grid,.member-summary-grid{grid-template-columns:1fr}.panel-card{padding:14px}.council-channel-card{align-items:start}.council-channel-icon{width:40px;height:40px}}
