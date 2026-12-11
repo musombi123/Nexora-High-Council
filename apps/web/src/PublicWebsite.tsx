@@ -1,7 +1,16 @@
+import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, Crown, FileCheck2, Gamepad2, GitBranch, Globe2, Laptop, LockKeyhole, Mail, MessageCircle, Network, Scale, ShieldCheck, Workflow, Zap } from "lucide-react";
 import HighCouncilNotice from "./HighCouncilNotice";
-const nexoraAppUrl = import.meta.env.VITE_NEXORA_APP_URL?.trim() || "";
 export default function PublicWebsite({onEnterPortal}:{onEnterPortal:()=>void}) {
+ const [nexoraAppUrl, setNexoraAppUrl] = useState("");
+ useEffect(() => {
+  let active = true;
+  fetch("/api/v1/public/config").then(response => response.ok ? response.json() : null).then(config => {
+   const candidate = typeof config?.nexora_app_url === "string" ? config.nexora_app_url.trim() : "";
+   if (active && /^https:\\/\\//i.test(candidate)) setNexoraAppUrl(candidate);
+  }).catch(() => undefined);
+  return () => { active = false; };
+ }, []);
  const wa="https://wa.me/254742466828?text=Hello%20IDEVANCE%20High%20Council.%20I%20would%20like%20to%20make%20an%20official%20enquiry.";
  return <div className="public-site">
  <header className="public-nav"><a className="public-brand" href="#home"><img className="public-brand-logo" src="/idevance-institute-logo.svg" alt="IDEVANCE Institute"/></a><nav><a href="#about">About</a><a href="#foundry">Foundry</a><a href="#authority">Authority</a><a href="#council">Council</a><a href="#identity">Identity</a><a href="#official-notice">Official Notice</a><a href="#requirements">Requirements</a><a href="#contact">Contact</a></nav><button className="public-nav-cta" onClick={onEnterPortal}>Council Portal ↗</button></header>
