@@ -413,3 +413,34 @@ html { scroll-behavior: smooth; scroll-padding-top: 104px; }
   .topbar { height: 50px; padding: 0 14px; }
   .content { padding: 22px 15px 20px; }
 }
+
+
+/* IDEVANCE multi-device dashboard navigation and Council channel */
+.sidebar-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.mobile-nav-toggle{display:none;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 12px;border:1px solid #465365;border-radius:8px;background:#172433;color:#e6edf4;font-size:11px;font-weight:600;cursor:pointer}
+.mobile-nav-toggle svg{color:#d4b475}
+.high-council-channel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:15px;margin:0 0 20px;padding:17px;border:1px solid #496348;border-radius:11px;background:linear-gradient(120deg,#17291f,#142231)}
+.channel-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:10px;background:#203b2b;color:#9fd3ad}
+.channel-copy{min-width:0}
+.channel-copy .eyebrow{font-size:9px}
+.channel-copy h2{margin:5px 0 4px;font:700 16px Manrope,sans-serif;color:#edf4ed}
+.channel-copy p{margin:0;color:#a8b9ac;font-size:11px;line-height:1.6}
+.channel-link{white-space:nowrap}
+.nexora-launch-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:16px;padding:18px;border:1px solid #8b7136;background:linear-gradient(120deg,#172d43,#0e2136)}
+.nexora-launch-panel>div{display:grid;gap:5px}
+.nexora-launch-panel>div>span{font-size:8px;letter-spacing:1.4px;color:#d4b475}
+.nexora-launch-panel strong{font:700 15px Manrope,sans-serif;color:#f0e4c3}
+.nexora-launch-panel small{font-size:10px;color:#aebdcb}
+@media(max-width:700px){
+ .sidebar{align-items:stretch;gap:9px}
+ .sidebar-heading{width:100%}
+ .mobile-nav-toggle{display:inline-flex;flex:0 0 auto}
+ .sidebar nav{display:none;flex-direction:column;align-items:stretch;width:100%;max-height:min(65vh,460px);overflow-y:auto;overflow-x:hidden;padding:8px 0 2px;border-top:1px solid #344354}
+ .sidebar.mobile-nav-open nav{display:flex}
+ .sidebar nav .nav-link{min-height:44px;width:100%;justify-content:flex-start;padding:11px 12px;font-size:12px}
+ .high-council-channel{grid-template-columns:auto minmax(0,1fr);align-items:start}
+ .channel-link{grid-column:1/-1;width:100%;white-space:normal}
+ .nexora-launch-panel{align-items:stretch;flex-direction:column}
+ .nexora-launch-panel .public-button{width:100%;justify-content:center}
+}
+@media(min-width:701px){.mobile-nav-toggle{display:none}}
