@@ -436,7 +436,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 104px; }
  .sidebar-heading{width:100%}
  .mobile-nav-toggle{display:inline-flex;flex:0 0 auto}
  .sidebar nav{display:none;flex-direction:column;align-items:stretch;width:100%;max-height:min(65vh,460px);overflow-y:auto;overflow-x:hidden;padding:8px 0 2px;border-top:1px solid #344354}
- .sidebar.mobile-nav-open nav{display:flex}
+ .sidebar nav.is-open{display:flex}
  .sidebar nav .nav-link{min-height:44px;width:100%;justify-content:flex-start;padding:11px 12px;font-size:12px}
  .high-council-channel{grid-template-columns:auto minmax(0,1fr);align-items:start}
  .channel-link{grid-column:1/-1;width:100%;white-space:normal}
