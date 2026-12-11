@@ -60,6 +60,12 @@ async def health() -> dict[str, str]:
     return {"status": "ok", "service": "nexora-high-council-api"}
 
 
+@app.get("/api/v1/public/config", tags=["public"])
+async def get_public_config() -> dict[str, str]:
+    """Expose non-secret product navigation configuration to the public website."""
+    return {"nexora_app_url": settings.nexora_app_url}
+
+
 @app.get("/api/v1/seats", tags=["council"])
 async def get_council_seats() -> dict[str, object]:
     return {"count": 6, "seats": list_seats()}
