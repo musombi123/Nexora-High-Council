@@ -1766,3 +1766,50 @@ def test_observer_participation_cannot_be_used_for_a_delivery_assignment(monkeyp
     denied = client.post(f"/api/v1/responsibilities/{responsibility_id}/approve")
     assert denied.status_code == 409
     assert "observers cannot receive" in denied.json()["detail"]
+
+
+def test_whatsapp_channel_invite_is_only_returned_to_chair_and_active_council_members(monkeypatch):
+    invite = "https://chat.whatsapp.com/test-private-invite"
+    monkeypatch.setattr(settings, "council_whatsapp_invite_url", invite)
+    applicant = client.post("/api/v1/auth/signup", json={
+        "full_name": "Applicant One",
+        "email": "channel-applicant@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert applicant.status_code == 201
+    assert client.get("/api/v1/governance/me/whatsapp-channel").status_code == 403
+
+    client.post("/api/v1/auth/logout")
+    chair = client.post("/api/v1/auth/signup", json={
+        "full_name": "Council Chair",
+        "email": "channel-chair@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    assert chair.status_code == 201
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "channel-chair-secret")
+    established = client.post("/api/v1/governance/bootstrap-chair", headers={
+        "X-Chair-Bootstrap-Token": "channel-chair-secret",
+    })
+    assert established.status_code == 201
+    response = client.get("/api/v1/governance/me/whatsapp-channel")
+    assert response.status_code == 200
+    assert response.json() == {"invite_url": invite}
+
+
+def test_whatsapp_channel_endpoint_rejects_unconfigured_invite(monkeypatch):
+    monkeypatch.setattr(settings, "council_whatsapp_invite_url", "")
+    client.post("/api/v1/auth/signup", json={
+        "full_name": "Council Chair",
+        "email": "channel-unconfigured@example.com",
+        "password": "A-long-test-password-123!",
+        "has_desktop": True,
+    })
+    monkeypatch.setattr(settings, "chair_bootstrap_token", "channel-chair-secret")
+    established = client.post("/api/v1/governance/bootstrap-chair", headers={
+        "X-Chair-Bootstrap-Token": "channel-chair-secret",
+    })
+    assert established.status_code == 201
+    response = client.get("/api/v1/governance/me/whatsapp-channel")
+    assert response.status_code == 503
