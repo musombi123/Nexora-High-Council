@@ -30,9 +30,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="NEXORA Interactive Studios — High Council API",
+    title="IDEVANCE Institute — High Council API",
     version="0.3.0",
-    description="Private organisational governance API for NEXORA Interactive Studios.",
+    description="Private organisational governance API for IDEVANCE Institute.",
     lifespan=lifespan,
 )
 
