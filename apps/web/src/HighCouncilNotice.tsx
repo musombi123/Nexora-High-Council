@@ -19,8 +19,8 @@ const levels = [
 export default function HighCouncilNotice() {
   return <>
     <section className="public-section high-council-identity" id="identity">
-      <div className="public-section-index">OFFICIAL IDENTITY · IDEVANCE SYSTEMS</div>
-      <div className="identity-lockup"><img src="/nexora-system-logo.svg" alt="IDEVANCE Systems official logo"/><div><span>CANONICAL BRAND MARK</span><b>BUILD · INNOVATE · TRANSFORM</b></div></div>
+      <div className="public-section-index">OFFICIAL IDENTITY · IDEVANCE INSTITUTE</div>
+      <div className="identity-lockup"><img src="/nexora-system-logo.svg" alt="IDEVANCE Institute official logo"/><div><span>CANONICAL BRAND MARK</span><b>BUILD · INNOVATE · TRANSFORM</b></div></div>
       <div className="identity-seal"><img src="/nexora-high-council-seal.svg" alt="IDEVANCE High Council official seal"/><div><b>OFFICE OF THE CHAIR</b><span>HIGH COUNCIL · OFFICIAL SEAL</span><small>Use on approved notices, decisions and governance records.</small></div></div>
       <h2>Five levels.<br/><em>Six permanent seats.</em></h2>
       <p className="identity-explainer">The five organisational levels define authority. The six permanent High Council seats define functional responsibility. They are distinct structures and must not be conflated.</p>
@@ -29,10 +29,10 @@ export default function HighCouncilNotice() {
       <div className="seat-insignia-grid">{seats.map(({n,name,remit,Icon})=><article key={n}><span>SEAT {n}</span><Icon/><h3>{name}</h3><p>{remit}</p></article>)}</div>
     </section>
     <section className="public-section official-notice-section" id="official-notice">
-      <div className="notice-topline"><div><div className="public-section-index">GOVERNANCE REGISTER · ORIGINAL REF NS/HC/001/2026</div><h2>Official Notice</h2><p>Formation of IDEVANCE Systems — High Council and Pre-Launch Testing of IDEVANCE</p></div><img src="/nexora-high-council-seal.svg" alt="IDEVANCE High Council seal"/></div>
+      <div className="notice-topline"><div><div className="public-section-index">GOVERNANCE REGISTER · ORIGINAL REF NS/HC/001/2026</div><h2>Official Notice</h2><p>Formation of IDEVANCE Institute — High Council and Pre-Launch Testing of IDEVANCE</p></div><img src="/nexora-high-council-seal.svg" alt="IDEVANCE High Council seal"/></div>
       <div className="notice-meta"><span><b>Reference</b> NS/HC/001/2026</span><span><b>Date</b> 8 December 2026</span><span><b>From</b> Office of the Chair — Organising Secretary & Chair of All Affairs</span><span><b>To</b> All Members of the High Council</span></div>
       <div className="notice-content">
-        <article><h3>1. Formation</h3><p>By the authority of the Chair, the High Council of IDEVANCE Systems is hereby formed. The Council shall consist of Six (6) Seats only. Always Six. Never Seven.</p><ol>{seats.map(s=><li key={s.n}>Seat {Number(s.n)} — {s.name}</li>)}</ol></article>
+        <article><h3>1. Formation</h3><p>By the authority of the Chair, the High Council of IDEVANCE Institute is hereby formed. The Council shall consist of Six (6) Seats only. Always Six. Never Seven.</p><ol>{seats.map(s=><li key={s.n}>Seat {Number(s.n)} — {s.name}</li>)}</ol></article>
         <article><h3>2. Appointment</h3><p>Members are appointed by the Chair alone, on the basis of competence, not friendship. Membership in this Council is not a favour. It is a duty.</p></article>
         <article><h3>3. Duties of the Council</h3><p>Every member shall:</p><ul><li><b>Research</b> — Bring facts, not opinions.</li><li><b>Test</b> — Break the product before users do.</li><li><b>Criticize</b> — Tell the Chair the truth, even if it hurts.</li></ul></article>
         <article><h3>4. Conduct</h3><ul><li>This group is Empire only. Personal life shall not be discussed in this Council.</li><li>What is said in Council, stays in Council.</li><li>Inside Council: Brutal honesty. Outside Council: One voice.</li><li>No praise without proof. No criticism without solution.</li></ul></article>
@@ -41,7 +41,7 @@ export default function HighCouncilNotice() {
         <article><h3>7. Voluntary Service and Assurance</h3><p>All work done at this stage is considered voluntary. In case of powerful progress, this Council will never be demolished, so that we win together. Loyalty and competence shall be rewarded. Betrayal and incompetence shall not be tolerated.</p></article>
         <article><h3>8. Acceptance</h3><p>Every member shall reply to this Notice with:</p><blockquote>“I accept Seat [Number] — [Seat Name] in the High Council. I will Research, Test, and Criticize.”</blockquote></article>
       </div>
-      <div className="notice-signature"><div><span>Signed</span><h3>Musombi William</h3><p>Organising Secretary & Chair of All Affairs<br/>IDEVANCE Systems</p></div><a href="/IDEVANCE-High-Council-Official-Notice.md" download>Download official notice ↗</a></div>
+      <div className="notice-signature"><div><span>Signed</span><h3>Musombi William</h3><p>Organising Secretary & Chair of All Affairs<br/>IDEVANCE Institute</p></div><a href="/IDEVANCE-High-Council-Official-Notice.md" download>Download official notice ↗</a></div>
     </section>
   </>;
 }
