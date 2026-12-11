@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     reminder_window_hours: int = 24
     foundry_api_base_url: str = ""
     foundry_integration_secret: str = ""
+    council_whatsapp_invite_url: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
