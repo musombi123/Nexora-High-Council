@@ -3,7 +3,7 @@ import PublicWebsite from "./PublicWebsite";
 import "./PublicWebsite.css";
 import {
   Activity, ArrowUpRight, CheckCircle2, ClipboardCheck, ClipboardList, Crown, FileCheck2, FileText, Laptop,
-  LogIn, LogOut, Menu, RefreshCw, ShieldCheck, UserPlus, Users, X, XCircle,
+  LogIn, LogOut, MessageCircle, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
 } from "lucide-react";
 
 type User = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; standing: string };
@@ -1316,6 +1316,24 @@ function ApplicantWorkspace({ workspace }: { workspace: Workspace }) {
   </section>;
 }
 
+
+function CouncilChannelCard() {
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [notice, setNotice] = useState("Loading authorised channel access…");
+  useEffect(() => {
+    let active = true;
+    api<{ invite_url: string }>("/api/v1/governance/me/whatsapp-channel")
+      .then(data => { if (active) { setInviteUrl(data.invite_url); setNotice(""); } })
+      .catch(error => { if (active) setNotice(error instanceof Error ? error.message : "Channel access is unavailable."); });
+    return () => { active = false; };
+  }, []);
+  return <section className="panel-card council-channel-card" aria-labelledby="council-channel-title">
+    <div className="council-channel-icon"><MessageCircle size={22}/></div>
+    <div className="council-channel-copy"><div className="eyebrow">OFFICIAL COUNCIL COMMUNICATION</div><h2 id="council-channel-title">High Council WhatsApp channel</h2><p>Use the official channel for Council coordination and notices. Keep confidential organisational discussions within authorised spaces.</p>{notice && <small role="status">{notice}</small>}</div>
+    {inviteUrl && <a className="primary-action council-channel-link" href={inviteUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp <ArrowUpRight size={15}/></a>}
+  </section>;
+}
+
 function CouncilPortal() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1382,7 +1400,7 @@ function CouncilPortal() {
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <div className="sidebar-heading"><div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>IDEVANCE</strong><span>HIGH COUNCIL</span></div></div><button type="button" className="mobile-nav-toggle" aria-expanded={mobileNavOpen} aria-controls="council-navigation" onClick={() => setMobileNavOpen(open => !open)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>{mobileNavOpen ? "Close menu" : "Dashboard menu"}</span></button></div>
+      <div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>IDEVANCE</strong><span>HIGH COUNCIL</span></div></div>
       <div className="workspace-label">{workspace?.isChair ? "CENTRAL GOVERNANCE" : workspace ? "PERSONAL WORKSPACE" : "ORGANISATION"}</div>
       <nav id="council-navigation" className={mobileNavOpen ? "is-open" : ""}>{links.length ? links.map(link => <a className="nav-link" key={link.href} href={link.href} onClick={() => setMobileNavOpen(false)}>{link.icon} {link.label}</a>) : <a className="nav-link active" href="#overview" onClick={() => setMobileNavOpen(false)}><Activity size={17} /> Overview</a>}</nav>
       <div className="sidebar-bottom"><ShieldCheck size={17} /><span>Private organisational workspace</span></div>
@@ -1393,11 +1411,7 @@ function CouncilPortal() {
         <section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>IDEVANCE<br />INSTITUTE</span></div></section>
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
-          {(workspace.isChair || workspace.appointment) && <section className="high-council-channel" aria-label="Official High Council WhatsApp channel">
-            <div className="channel-mark"><Users size={20} /></div>
-            <div className="channel-copy"><span className="eyebrow">OFFICIAL COUNCIL COMMUNICATIONS</span><h2>IDEVANCE High Council channel</h2><p>Join the official WhatsApp group for Council coordination and announcements. Internal records and formal decisions remain in the dashboard.</p></div>
-            <a className="whatsapp-action channel-link" href="https://chat.whatsapp.com/JigaS6rfl7qD11L7snNP7k?s=cl&p=a&iam=2" target="_blank" rel="noopener noreferrer">Open WhatsApp channel <ArrowUpRight size={16} /></a>
-          </section>}
+          {(workspace.isChair || workspace.appointment) && <CouncilChannelCard />}
           {workspace.isChair ? <>
             <div id="governance"><ChairCommand workspace={workspace} reload={reload} /></div>
             <OrganisationRegistryPanel isChair />

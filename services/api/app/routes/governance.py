@@ -122,6 +122,26 @@ def my_appointment(
     }
 
 
+@router.get("/me/whatsapp-channel")
+def my_whatsapp_channel(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Return the Council invite only to the Chairperson or an active permanent-seat holder."""
+    chair = db.get(ChairpersonAuthority, 1)
+    is_chair = bool(chair and chair.user_id == user.id)
+    appointment = db.scalar(select(SeatAppointment).where(
+        SeatAppointment.user_id == user.id,
+        SeatAppointment.status == "active",
+    ))
+    if not is_chair and appointment is None:
+        raise HTTPException(status_code=403, detail="High Council channel access requires an active Council appointment.")
+    invite_url = settings.council_whatsapp_invite_url.strip()
+    if not invite_url.startswith("https://chat.whatsapp.com/"):
+        raise HTTPException(status_code=503, detail="The official Council WhatsApp channel has not been configured.")
+    return {"invite_url": invite_url}
+
+
 @router.get("/applicants")
 def list_applicants(
     db: Session = Depends(get_db),

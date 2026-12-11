@@ -24,3 +24,10 @@
 
 .public-brand-logo{display:block;width:158px;height:auto;max-height:48px;object-fit:contain}.hero-core img{width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 5px 12px #0008)}
 @media(max-width:700px){.public-brand-logo{width:132px;max-height:40px}}
+
+
+/* IDEVANCE public site: adaptive navigation and independent Foundry entry */
+.foundry-launch{margin-top:28px;padding:clamp(18px,3vw,30px);display:flex;align-items:center;justify-content:space-between;gap:24px;border:1px solid #c49b4355;border-radius:18px;background:linear-gradient(120deg,#102b49,#0b1c32)}
+.foundry-launch>div{min-width:0}.foundry-launch>div>span{color:#e5c66f;font-size:10px;font-weight:700;letter-spacing:1.4px}.foundry-launch h3{margin:8px 0;color:#f5e5b7;font-size:clamp(20px,2.5vw,28px)}.foundry-launch p{max-width:650px;margin:0;color:#b8c6d5;line-height:1.6}.foundry-launch .public-button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:900px){.public-nav{height:auto;min-height:68px;flex-wrap:wrap;gap:10px;padding:12px 18px}.public-nav nav{order:3;width:100%;display:flex;overflow-x:auto;gap:16px;padding:5px 0;scrollbar-width:thin}.public-nav nav a{white-space:nowrap;font-size:11px}.public-nav-cta{margin-left:auto}}
+@media(max-width:620px){.public-nav{position:sticky;top:0}.public-brand-logo{width:130px;max-height:40px}.public-nav nav{gap:14px}.public-hero-grid{grid-template-columns:1fr}.public-hero-art{min-height:300px;transform:scale(.9);transform-origin:top center;margin-bottom:-20px}.public-hero-actions{display:grid;grid-template-columns:1fr}.public-hero-actions .public-button{width:100%;justify-content:center}.foundry-launch{align-items:stretch;flex-direction:column}.foundry-launch .public-button{width:100%;justify-content:center}.public-footer{flex-wrap:wrap;gap:14px}.public-section{padding-left:18px;padding-right:18px}}

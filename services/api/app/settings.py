@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     nexora_app_url: str = ""
     foundry_api_base_url: str = ""
     foundry_integration_secret: str = ""
+    council_whatsapp_invite_url: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
