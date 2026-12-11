@@ -3,7 +3,7 @@ import PublicWebsite from "./PublicWebsite";
 import "./PublicWebsite.css";
 import {
   Activity, ArrowUpRight, CheckCircle2, ClipboardCheck, ClipboardList, Crown, FileCheck2, FileText, Laptop,
-  LogIn, LogOut, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
+  LogIn, LogOut, MessageCircle, RefreshCw, ShieldCheck, UserPlus, Users, XCircle,
 } from "lucide-react";
 
 type User = { id: number; full_name: string; email: string; has_desktop: boolean; status: string; standing: string };
@@ -62,7 +62,7 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: () => void }) {
 
   return <section className="auth-card">
     <div className="eyebrow">SECURE MEMBER ACCESS</div>
-    <h2>{mode === "login" ? "Sign in to Nexora" : "Create an applicant account"}</h2>
+    <h2>{mode === "login" ? "Sign in to IDEVANCE" : "Create an applicant account"}</h2>
     <p>All new accounts enter as applicants. Governance privileges are assigned only by the server-authorised process.</p>
     <form className="report-form" onSubmit={submit}>
       {mode === "signup" && <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>}
@@ -73,7 +73,7 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: () => void }) {
     </form>
     {notice && <p className="report-notice" role="alert">{notice}</p>}
     <button className="text-action" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setNotice(""); }}>
-      {mode === "login" ? "New to Nexora? Create an applicant account" : "Already registered? Sign in"}
+      {mode === "login" ? "New to IDEVANCE? Create an applicant account" : "Already registered? Sign in"}
     </button>
   </section>;
 }
@@ -677,7 +677,7 @@ function ReportingCyclePanel() {
     <div className="panel-title"><div><div className="eyebrow">REPORTING GOVERNANCE</div><h2>Reporting cycles & accountability monitor</h2></div><Activity size={19} /></div>
     <p>Open formal reporting windows, monitor recorded work and submissions, and close each cycle with a preserved count snapshot. Metrics are operational counts, not automated performance ratings.</p>
     <form className="brief-form" onSubmit={createCycle}>
-      <label>Cycle reference<input required minLength={3} maxLength={64} value={draft.cycle_reference} onChange={e => setDraft(v => ({ ...v, cycle_reference: e.target.value }))} placeholder="NEXORA-CYCLE-001" /></label>
+      <label>Cycle reference<input required minLength={3} maxLength={64} value={draft.cycle_reference} onChange={e => setDraft(v => ({ ...v, cycle_reference: e.target.value }))} placeholder="IDEVANCE-CYCLE-001" /></label>
       <label>Reporting period label<input required minLength={2} maxLength={100} value={draft.period_label} onChange={e => setDraft(v => ({ ...v, period_label: e.target.value }))} placeholder="Cycle 01 · December 2026" /></label>
       <label>Starts at<input required type="datetime-local" value={draft.starts_at} onChange={e => setDraft(v => ({ ...v, starts_at: e.target.value }))} /></label>
       <label>Ends at<input required type="datetime-local" value={draft.ends_at} onChange={e => setDraft(v => ({ ...v, ends_at: e.target.value }))} /></label>
@@ -789,7 +789,7 @@ function ChairReviewPanel() {
       <p>Only accepted and verified reports enter the snapshot. Leave the cycle reference blank to include all currently eligible reports.</p>
       <form className="brief-form" onSubmit={prepareBrief}>
         <label>Reporting period<input required minLength={2} maxLength={80} value={period} onChange={e => setPeriod(e.target.value)} placeholder="e.g. Cycle 01 · December 2026" /></label>
-        <label>Cycle reference (optional)<input maxLength={64} value={cycleReference} onChange={e => setCycleReference(e.target.value)} placeholder="e.g. NEXORA-CYCLE-001" /></label>
+        <label>Cycle reference (optional)<input maxLength={64} value={cycleReference} onChange={e => setCycleReference(e.target.value)} placeholder="e.g. IDEVANCE-CYCLE-001" /></label>
         <button className="primary-action" disabled={busy}>Generate review-ready brief</button>
       </form>
     </div>
@@ -1287,7 +1287,7 @@ function ApplicantWorkspace({ workspace }: { workspace: Workspace }) {
     <div className="member-hero">
       <div>
         <div className="eyebrow">{isApplicant ? "APPLICATION WORKSPACE" : "PERSONAL COMMAND CENTRE"}</div>
-        <h2>{isApplicant ? "Your Nexora application" : "Your organisational workspace"}</h2>
+        <h2>{isApplicant ? "Your IDEVANCE application" : "Your organisational workspace"}</h2>
         <p>{isApplicant
           ? "Your account is registered. Organisational appointments and responsibilities are issued through the central governance process."
           : "Your workspace shows your own assignments, notifications and submissions. Access to other records remains scope-controlled."}</p>
@@ -1313,6 +1313,24 @@ function ApplicantWorkspace({ workspace }: { workspace: Workspace }) {
         <div><span>03</span><strong>Scoped access</strong><small>Additional workspace capabilities appear only when the corresponding authority is recorded.</small></div>
       </div>
     </div>}
+  </section>;
+}
+
+
+function CouncilChannelCard() {
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [notice, setNotice] = useState("Loading authorised channel access…");
+  useEffect(() => {
+    let active = true;
+    api<{ invite_url: string }>("/api/v1/governance/me/whatsapp-channel")
+      .then(data => { if (active) { setInviteUrl(data.invite_url); setNotice(""); } })
+      .catch(error => { if (active) setNotice(error instanceof Error ? error.message : "Channel access is unavailable."); });
+    return () => { active = false; };
+  }, []);
+  return <section className="panel-card council-channel-card" aria-labelledby="council-channel-title">
+    <div className="council-channel-icon"><MessageCircle size={22}/></div>
+    <div className="council-channel-copy"><div className="eyebrow">OFFICIAL COUNCIL COMMUNICATION</div><h2 id="council-channel-title">High Council WhatsApp channel</h2><p>Use the official channel for Council coordination and notices. Keep confidential organisational discussions within authorised spaces.</p>{notice && <small role="status">{notice}</small>}</div>
+    {inviteUrl && <a className="primary-action council-channel-link" href={inviteUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp <ArrowUpRight size={15}/></a>}
   </section>;
 }
 
@@ -1381,15 +1399,15 @@ function CouncilPortal() {
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>NEXORA</strong><span>HIGH COUNCIL</span></div></div>
+      <div className="brand"><div className="brand-mark"><Crown size={20} /></div><div><strong>IDEVANCE</strong><span>HIGH COUNCIL</span></div></div>
       <div className="workspace-label">{workspace?.isChair ? "CENTRAL GOVERNANCE" : workspace ? "PERSONAL WORKSPACE" : "ORGANISATION"}</div>
       <nav>{links.length ? links.map(link => <a className="nav-link" key={link.href} href={link.href}>{link.icon} {link.label}</a>) : <a className="nav-link active" href="#overview"><Activity size={17} /> Overview</a>}</nav>
       <div className="sidebar-bottom"><ShieldCheck size={17} /><span>Private organisational workspace</span></div>
     </aside>
     <section className="main-panel" id="overview">
-      <header className="topbar"><div className="breadcrumb">NEXORA Interactive Studios <span>/</span> High Council</div><div className="topbar-right">{workspace ? <><span className="status-dot" /> {workspace.user.full_name}<button className="icon-action" onClick={logout} title="Sign out"><LogOut size={15} /></button></> : <span>Secure access</span>}</div></header>
+      <header className="topbar"><div className="breadcrumb">IDEVANCE Institute <span>/</span> High Council</div><div className="topbar-right">{workspace ? <><span className="status-dot" /> {workspace.user.full_name}<button className="icon-action" onClick={logout} title="Sign out"><LogOut size={15} /></button></> : <span>Secure access</span>}</div></header>
       <div className="content">
-        <section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>NEXORA<br />STUDIOS</span></div></section>
+        <section className="welcome"><div><div className="eyebrow">ORGANISATIONAL GOVERNANCE</div><h1>High Council <span>Command Centre</span></h1><p>One organisation. Six protected seats. Evidence-led execution.</p></div><div className="welcome-seal"><Crown size={27} /><span>IDEVANCE<br />INSTITUTE</span></div></section>
         {loading ? <div className="loading-state"><RefreshCw size={18} /> Loading secure workspace…</div> : workspace ? <>
           <div className="identity-strip"><CheckCircle2 size={16} /><span>Authenticated as <strong>{workspace.user.status.replaceAll("_", " ")}</strong> · {workspace.user.email}</span>{workspace.isChair && <span className="authority-pill">Chairperson</span>}</div>
           {workspace.isChair ? <>
@@ -1413,7 +1431,7 @@ function CouncilPortal() {
           {authError && <p className="auth-notice" role="status">{authError}</p>}
           <section className="public-structure"><div className="eyebrow">PROTECTED STRUCTURE</div><h2>Six permanent Council seats</h2><p>Sign in to access your workspace. New accounts begin as applicants and cannot grant themselves governance authority.</p><div className="seat-grid">{["Engine","Gameplay","Art / World","AI / NPC","Platform","Research"].map((name,index)=><article className="seat-card" key={name}><span className="seat-number">SEAT {String(index+1).padStart(2,"0")}</span><h3>{name}</h3><p>Protected permanent seat.</p></article>)}</div></section>
         </>}
-        <footer>NEXORA INTERACTIVE STUDIOS <span>•</span> HIGH COUNCIL <span>•</span> INTERNAL ORGANISATIONAL PLATFORM</footer>
+        <footer>IDEVANCE INSTITUTE <span>•</span> HIGH COUNCIL <span>•</span> INTERNAL ORGANISATIONAL PLATFORM</footer>
       </div>
     </section>
   </main>;
