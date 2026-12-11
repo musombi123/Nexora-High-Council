@@ -1,10 +1,10 @@
-# NEXORA Interactive Studios — High Council
+# IDEVANCE Institute — High Council
 
-Independent organisational governance website for NEXORA Interactive Studios. The platform is separate from Nexora Foundry / Procedural Game Foundry and is not a multi-organisation SaaS.
+Independent organisational governance website for IDEVANCE Institute. The platform is separate from Nexora / Procedural Game Foundry product and is not a multi-organisation SaaS.
 
 ## Product scope
 
-- One organisation boundary: NEXORA Interactive Studios.
+- One organisation boundary: IDEVANCE Institute.
 - Five organisational levels: one Chairperson; six protected permanent council seats; centrally approved specialist seats; branch/unit leadership; members and contributors.
 - Exactly six permanent seat definitions: Engine, Gameplay, Art / World, AI / NPC, Platform and Research.
 - Specialist seats are dynamic records governed by central approval and an append-only organisational register.
@@ -21,7 +21,7 @@ The six permanent seats are protected. The exact specialist-seat catalogue, indi
 
 ## Architecture
 
-- `apps/web`: React + TypeScript desktop-first web application. Simple Duty is responsive for phones; technical workspaces are desktop-gated.
+- `apps/web`: React + TypeScript responsive web application for phones, tablets and desktops. All authenticated dashboards share the same route model and adapt navigation and content layout to the available viewport.
 - `services/api`: FastAPI service, SQLAlchemy persistence and secure account/session endpoints.
 - PostgreSQL is intended for deployment; SQLite is the zero-configuration local default.
 - Target architecture: durable database outbox and background worker for report aggregation, cycle evaluation, reminders and messaging; implementation is in progress.
@@ -67,10 +67,10 @@ Database schema changes are managed through Alembic. From `services/api`, instal
 
 ## Canonical visual identity
 
-The permanent Nexora Systems brand assets are stored in the web application public directory:
+The IDEVANCE Institute identity assets are stored in the web application public directory:
 
-- `apps/web/public/nexora-system-logo.svg` — canonical master logo and wordmark.
-- `apps/web/public/nexora-high-council-seal.svg` — official High Council seal.
-- `apps/web/public/Nexora-High-Council-Official-Notice.md` — official formation notice, reference NS/HC/001/2026.
+- `apps/web/public/idevance-institute-logo.svg` — IDEVANCE Institute master logo and wordmark.
+- `apps/web/public/idevance-high-council-seal.svg` — official IDEVANCE High Council seal.
+- `apps/web/public/Nexora-High-Council-Official-Notice.md` — official IDEVANCE formation notice, reference IDV/HC/001/2026.
 
-The public website presents the five organisational levels with distinct icons and the six protected permanent High Council portfolios with separate icons. The official notice is published in the public governance section. Treat the master logo and seal as fixed brand assets; future visual derivatives must preserve their identity.
+The public website presents the five organisational levels with distinct icons and the six protected permanent High Council portfolios with separate icons. The official notice is published in the public governance section. Treat the IDEVANCE master logo and seal as fixed institutional assets; Nexora remains a distinct product identity.
