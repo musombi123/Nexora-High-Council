@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen, CheckCircle2, Crown, FileCheck2, Gamepad2, GitBra
 import HighCouncilNotice from "./HighCouncilNotice";
 export default function PublicWebsite({onEnterPortal}:{onEnterPortal:()=>void}) {
  const wa="https://wa.me/254742466828?text=Hello%20IDEVANCE%20High%20Council.%20I%20would%20like%20to%20make%20an%20official%20enquiry.";
- const foundryUrl=(import.meta.env.VITE_IDEVANCE_FOUNDRY_URL ?? "https://idevance-game-foundry.onrender.com").trim();
+ const foundryUrl=(import.meta.env.VITE_IDEVANCE_FOUNDRY_URL ?? "https://idevance-foundry.onrender.com").trim();
  return <div className="public-site">
  <header className="public-nav"><a className="public-brand" href="#home"><img className="public-brand-logo" src="/nexora-system-logo.svg" alt="IDEVANCE Institute"/></a><nav><a href="#about">About</a><a href="#foundry">About Foundry</a><a href={foundryUrl} target="_blank" rel="noreferrer">Open Foundry ↗</a><a href="#authority">Authority</a><a href="#council">Council</a><a href="#identity">Identity</a><a href="#official-notice">Official Notice</a><a href="#requirements">Requirements</a><a href="#contact">Contact</a></nav><button className="public-nav-cta" onClick={onEnterPortal}>Council Portal ↗</button></header>
  <main>
