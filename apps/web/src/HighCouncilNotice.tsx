@@ -20,7 +20,7 @@ export default function HighCouncilNotice() {
   return <>
     <section className="public-section high-council-identity" id="identity">
       <div className="public-section-index">OFFICIAL IDENTITY · IDEVANCE INSTITUTE</div>
-      <div className="identity-lockup"><img src="/idevance-institute-logo.svg" alt="IDEVANCE Institute official logo"/><div><span>CANONICAL BRAND MARK</span><b>BUILD · INNOVATE · TRANSFORM</b></div></div>
+      <div className="identity-lockup"><img src="/idevance-institute-logo.svg" alt="IDEVANCE Institute official logo"/><div><span>CANONICAL BRAND MARK</span><b>RESEARCH · ENGINEERING · INVENTION</b></div></div>
       <div className="identity-seal"><img src="/idevance-high-council-seal.svg" alt="IDEVANCE High Council official seal"/><div><b>OFFICE OF THE CHAIR</b><span>HIGH COUNCIL · OFFICIAL SEAL</span><small>Use on approved notices, decisions and governance records.</small></div></div>
       <h2>Five levels.<br/><em>Six permanent seats.</em></h2>
       <p className="identity-explainer">The five organisational levels define authority. The six permanent High Council seats define functional responsibility. They are distinct structures and must not be conflated.</p>
