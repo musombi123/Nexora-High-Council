@@ -11,7 +11,7 @@ services:
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
-      - key: VITE_NEXORA_APP_URL
+      - key: NEXORA_APP_URL
         sync: false
       - key: DATABASE_URL
         sync: false
