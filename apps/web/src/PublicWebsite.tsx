@@ -7,7 +7,7 @@ export default function PublicWebsite({onEnterPortal}:{onEnterPortal:()=>void}) 
   let active = true;
   fetch("/api/v1/public/config").then(response => response.ok ? response.json() : null).then(config => {
    const candidate = typeof config?.nexora_app_url === "string" ? config.nexora_app_url.trim() : "";
-   if (active && /^https:\\/\\//i.test(candidate)) setNexoraAppUrl(candidate);
+   if (active && candidate.startsWith("https://")) setNexoraAppUrl(candidate);
   }).catch(() => undefined);
   return () => { active = false; };
  }, []);
